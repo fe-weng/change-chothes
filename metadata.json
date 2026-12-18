@@ -1,0 +1,6 @@
+{
+  "name": "星星娃娃屋",
+  "description": "专为5岁小女孩打造的3D电子娃娃屋换装游戏PWA，支持百变服饰染色、主题走秀心愿、积分兑换隐藏款、贴纸收集册与离线畅玩。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
