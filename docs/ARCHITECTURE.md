@@ -1,0 +1,139 @@
+# 星星娃娃屋 — 完整技术架构参考 (`ARCHITECTURE.md`)
+
+本文档记录项目当前的完整实现细节，所有字段名称、ID、坐标、纹理尺寸与逻辑均与源码保持一一对应。
+
+---
+
+## 1. 数据模型与持久化 (`src/game/types.ts`, `src/game/wardrobeLogic.ts`)
+
+### 1.1 核心接口
+
+- **`WardrobeCategory`**：`'hair' | 'headwear' | 'dress' | 'top' | 'bottom' | 'shoes' | 'back' | 'hand' | 'face'`
+- **`ClothingSlot`**：`Exclude<WardrobeCategory, 'face'>`
+- **`FabricPattern`**：`'solid' | 'polka' | 'stripes' | 'stars' | 'gingham'`
+- **`DollExpression`**：`'smile' | 'wink' | 'starry' | 'giggle' | 'shy' | 'sleepy'`
+- **`SceneThemeId`**：`'bedroom' | 'garden' | 'party' | 'starry'`
+- **`DollPoseId`**：`'idle' | 'wave' | 'twirl' | 'jump' | 'dance'`
+- **`DollOutfit`**：完整记录当前穿戴 ID、各部位颜色、`dressPattern`/`topPattern`/`bottomPattern`、`skinTone`、`expression`、`blush`。
+- **`GameProgress`**：
+  - `starPoints: number`（初始赠送 `20` 颗星）
+  - `unlockedItemIds: string[]`
+  - `completedMissionIds: string[]`
+  - `unlockedStickerIds: string[]`
+  - `savedPostcards: SavedPostcard[]`（`id`, `dataUrl`, `createdAt`, `scene`, `title`；最多保留最新 **12** 张）
+
+### 1.2 `localStorage` 键名
+
+| Key | 类型 | 默认值 / 备注 |
+| --- | --- | --- |
+| `starlight_dollhouse_outfit_v1` | `DollOutfit` JSON | `DEFAULT_OUTFIT`（双马尾+蝴蝶结+芭蕾蓬蓬裙+玛丽珍鞋） |
+| `starlight_dollhouse_progress_v1` | `GameProgress` JSON | `starPoints: 20`，其余数组为空 |
+| `starlight_dollhouse_scene_v1` | `SceneThemeId` 字符串 | `'bedroom'` |
+| `starlight_dollhouse_muted` | `'1' \| '0'` | `'0'`（未静音） |
+
+### 1.3 穿戴与成长核心规则 (`wardrobeLogic.ts`)
+
+1. **连衣裙与上下分体互斥 (`equipClothingItem`)**：
+   - 装备任意 `top` 或 `bottom` 单品时，强制将 `outfit.dress` 设为 `'dress-none'`。
+   - 装备未解锁的隐藏款（`item.isHidden && !unlockedIds.includes(item.id)`）会被拦截，原样返回 `outfit`。
+2. **随机变身 (`randomizeOutfit`)**：
+   - 仅从已解锁（常规 + 已解锁隐藏款）单品池抽取，支持注入自定义 `rng` 便于确定性测试。
+   - `60%` 概率穿连衣裙（`rng() > 0.4`），`40%` 概率穿上下分体，并随机分配马卡龙色、发色、布料花纹、肤色与表情。
+3. **心愿奖励 (`completeMissionReward`)**：
+   - 首次完成给予 `mission.rewardStars` 并解锁 `mission.stickerId`；重复走秀给予 `mission.repeatStars`。
+4. **隐藏款兑换与摄影贴纸**：
+   - `unlockHiddenItem`：校验 `isHidden`、未重复解锁、星星充足后扣费并加入 `unlockedItemIds`；首次解锁隐藏款自动赠送 `'stk-collector'`。
+   - `addSavedPostcard`：头插保存并截断为 12 张；首次拍照自动赠送 `'stk-photo'`。
+
+---
+
+## 2. 全量图鉴目录 (`src/game/catalog.ts`)
+
+### 2.1 服饰单品（共 56 项，含 12 件隐藏款 & 3 个空/切换占位项）
+
+| 分类 | 常规款 ID | 隐藏款 ID (所需星星) | 染色 / 花纹 |
+| --- | --- | --- | --- |
+| `hair` (7) | `hair-bob`, `hair-pigtails`, `hair-buns`, `hair-princess`, `hair-ponytail`, `hair-braids` | `hair-mermaid` (`40★`) | 8 种发色 / 无花纹 |
+| `headwear` (8) | `head-none`, `head-bow`, `head-catears`, `head-strawhat`, `head-beret`, `head-bunny` | `head-crown` (`30★`), `head-unicorn` (`50★`) | 马卡龙色(`head-none`除外) / 无花纹 |
+| `dress` (8) | `dress-none`（穿上下分体）, `dress-tutu`, `dress-pinafore`, `dress-sailor`, `dress-puff`, `dress-raincoat` | `dress-fairy` (`60★`), `dress-starprincess` (`80★`) | 马卡龙色+5种花纹(`dress-none`除外) |
+| `top` (6) | `top-tee`, `top-cardigan`, `top-hoodie`, `top-blouse`, `top-pajama` | `top-astronaut` (`45★`) | 马卡龙色 + 5 种花纹 |
+| `bottom` (6) | `bot-pleated`, `bot-shorts`, `bot-overalls`, `bot-leggings`, `bot-pajama` | `bot-tulle` (`35★`) | 马卡龙色 + 5 种花纹 |
+| `shoes` (7) | `shoe-maryjane`, `shoe-sneaker`, `shoe-rainboot`, `shoe-sandal`, `shoe-slipper` | `shoe-ballet` (`35★`), `shoe-crystal` (`65★`) | 马卡龙色 / 无花纹 |
+| `back` (6) | `back-none`, `back-bearpack`, `back-ribbon`, `back-jetpack` | `back-angelwings` (`55★`), `back-butterfly` (`75★`) | 马卡龙色(`back-none`除外) / 无花纹 |
+| `hand` (8) | `hand-none`, `hand-wand`, `hand-plush`, `hand-bouquet`, `hand-camera`, `hand-lollipop` | `hand-lantern` (`45★`), `hand-scepter` (`70★`) | 马卡龙色(`hand-none`除外) / 无花纹 |
+
+### 2.2 配色、表情、场景、心愿与贴纸
+
+- **14 种马卡龙色 (`MACARON_COLORS`)**：`#FF85A1` ~ `#3D314A`。
+- **8 种发色 (`HAIR_COLORS`)**：栗子棕 `#6D4534`、黑巧 `#2D2226`、蜂蜜金 `#F2C166`、焦糖橘 `#D97B48`、樱花粉 `#F7A8C4`、梦幻紫 `#B596F2`、海洋薄荷 `#6ECDC4`、月光银 `#E6E9F2`。
+- **5 种肤色 (`SKIN_TONES`)**：`#FAD3C0`（默认白皙奶肌）、`#F7C2AA`、`#EDB38D`、`#D6956A`、`#9E6B4F`。
+- **4 套场景 (`SCENE_THEMES`)**：`bedroom`（阳光卧室）、`garden`（魔法花园）、`party`（彩虹派对）、`starry`（星空露台）。
+- **6 个心愿任务 (`MISSIONS`)**：
+  1. `mission-picnic`（花园野餐日，首通 `30★` / 重复 `15★` -> `stk-picnic`）
+  2. `mission-princess`（童话小舞会，首通 `35★` / 重复 `15★` -> `stk-princess`）
+  3. `mission-rainy`（雨天踩水坑，首通 `35★` / 重复 `15★` -> `stk-rainy`）
+  4. `mission-space`（太空小探险，首通 `40★` / 重复 `20★` -> `stk-space`）
+  5. `mission-sleepy`（晚安睡衣趴，首通 `35★` / 重复 `15★` -> `stk-sleepy`）
+  6. `mission-party`（甜蜜糖果派对，首通 `40★` / 重复 `20★` -> `stk-party`）
+- **8 枚贴纸 (`STICKERS`)**：上述 6 枚任务贴纸 + `stk-photo`（首拍明信片）+ `stk-collector`（首解隐藏款）。
+
+---
+
+## 3. 3D 渲染与建模管线 (`src/three/`)
+
+### 3.1 舞台、相机与灯光 (`DollhouseViewport.tsx`, `sceneStage.ts`)
+
+- **舞台坐标系**：
+  - 地面圆盘位于 `y = -0.18`（半径 `14`）。
+  - 双层马卡龙底座顶面精准位于 `y = 0.0`；接触阴影贴图位于 `y = 0.008`（避免 Z-fighting）。
+  - 娃娃脚底落地在 `y = 0.0`（`hips y=0.88` + `shoeMount y=-0.74` + 鞋底偏移 `y=-0.14` = `0.00`）。
+- **镜头参数**：
+  - `PerspectiveCamera(35, aspect, 0.1, 45)`
+  - 横屏 / 桌面（`aspect >= 0.9`）：相机 `(0, 1.34, 4.05)` -> 看向 `(0, 1.04, 0)`
+  - 竖屏（`aspect < 0.9`）：相机 `(0, 1.32, 4.65)` -> 看向 `(0, 1.06, 0)`
+  - `OrbitControls`：`enablePan = false`、`minDistance = 2.1`、`maxDistance = 5.8`、俯仰角 `[0.22π, 0.56π]`。
+- **二次元高透光灯光组**：
+  - `RoomEnvironment` PMREM 环境贴图（`scene.environmentIntensity = 0.48`）
+  - `ACESFilmicToneMapping`，`toneMappingExposure = 1.04`
+  - `HemisphereLight('#FFFDF9', '#EADCF0', 0.86)` + 主光 `1.06`（带 `1024x1024` 软阴影）+ 粉色补光 `0.38` + 天蓝轮廓光 `0.48`
+
+### 3.2 程序化纹理缓存 (`proceduralTextures.ts`)
+
+- **Toon 梯度图 (`getToonGradientMap`)**：`4x1` `DataTexture`（`[210,198,214]` -> `[234,228,238]` -> `[249,247,250]` -> `[255,255,255]`），配合 `LinearFilter` 形成柔和二次元阴影阶梯。
+- **布料纹理 (`getFabricTexture`)**：`512x512` `CanvasTexture`，按 `pattern:baseHex` 缓存，带 `repeat(3, 1.5)` 与各向异性过滤。
+- **头发纹理 (`getHairTexture`)**：`256x256` `CanvasTexture`，按 `baseHex` 缓存，包含纵向丝滑发丝明暗与 `0.25~0.45` 高度处的二次元“天使环”高光带。
+- **二次元面部 (`getAnimeFaceTexture`)**：`1024x1024` `CanvasTexture`，按 `anime3:expression:skinTone:blush` 缓存，含高光腮红、多层渐变宝石虹膜、三点高光、翘睫毛与 `ry ≈ 2.0 * rx` 球面 UV 拉伸补偿。
+
+### 3.3 几何体与骨骼动画
+
+- **复用几何工具**：
+  - `attachCelOutline`（`hairMeshes.ts`）：`MeshBasicMaterial({ side: BackSide })` 反向壳描边，切勿用于 `torsoMesh`。
+  - `createTaperedLock`（`hairMeshes.ts`）：沿 `CatmullRomCurve3` 扫掠扁平渐变半径的发丝/耳/缎带锁链。
+  - `createTailoredBow`（`hairMeshes.ts`）：`ExtrudeGeometry` 双环立体蝴蝶结 + 飘带。
+  - `createPleatedSkirtGeometry` / `createRuffledRing` / `createAnimeBodice`（`outfitMeshes.ts`）：百褶荷叶裙、管状波浪蕾丝圈、收腰胸衣。
+- **交互、动画与特效 (`DollhouseViewport.tsx`)**：
+  - 换装时 `rig.root.scale` 施加 `(1.04, 0.96, 1.04)` 弹性形变并阻尼回弹。
+  - 每 `3.4s` 在 `3.22s~3.36s` 触发 `blinkLids` 眨眼动画。
+  - 点击娃娃命中 `rig.hitMeshes`（头/躯干/骨盆）触发随机庆祝动作（`wave` / `twirl` / `jump` / `dance`）并激活 `56` 个零 GC 复用彩带 `InstancedMesh`。
+  - `captureSnapshot()` 在调用时显式 `renderer.render(scene, camera)` 并导出 PNG DataURL（无需常驻 `preserveDrawingBuffer: true`）。
+
+---
+
+## 4. 音效与语音 (`src/utils/soundEffects.ts`)
+
+- `SoundEffectsManager` 单例使用 Web Audio API 振荡器实时合成音效（零外部音频文件依赖）：
+  - `playPop()`（随机微调音高弹窗音）、`playColorTap()`、`playDollGiggle()`、`playMagicSparkle()`（五声音阶琶音）、`playCelebration()`（胜利号角）、`playCameraShutter()`（快门双音）。
+- `speakChinese(text)` 调用浏览器 `window.speechSynthesis`（`lang = 'zh-CN'`，`rate = 0.96`，`pitch = 1.18`），静音时自动取消朗读。
+
+---
+
+## 5. PWA 与离线机制 (`vite.config.ts`, `src/pwa/`)
+
+- **Manifest & Workbox (`vite.config.ts`)**：
+  - `registerType: 'autoUpdate'`，`display: 'standalone'`，`theme_color: '#FFF6F0'`。
+  - 预缓存 `public/` 下 5 个图标资产及所有 `js/css/html/ico/png/svg/woff/woff2`。
+  - `workbox.maximumFileSizeToCacheInBytes` 提升至 **`5 * 1024 * 1024`**（5 MiB）以容纳 Three.js 打包产物。
+- **安装引导 (`usePWAInstall.ts`, `PWAInstallButton.tsx`)**：
+  - Android / Desktop Chrome/Edge 捕获 `beforeinstallprompt` 显示“放到桌面”按钮。
+  - iPadOS / iOS（含 `macintosh` + `maxTouchPoints > 1` 识别）在非 `standalone` 模式下显示“放到iPad桌面”，点击弹出 Safari 两步“添加到主屏幕”图文指引。
+- **测试入口**：`src/game/wardrobeLogic.test.ts` 共 6 组 `node:test` 用例，覆盖互斥逻辑、未解锁拦截、星星扣减与收藏家贴纸、任务校验、首通/重复奖励、随机与明信片逻辑。
