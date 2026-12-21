@@ -6,7 +6,12 @@
 
 ## 美术升级进度
 
-**新会话从 [项目交接](docs/HANDOFF.md) 开始。** 当前游戏仍使用 Three.js 程序化模型。已选定 [C 版樱花公主三视图](sakura-princess-c-turnaround-02.png) 作为美术目标，计划用 Blender 制作可编辑资产、导出 GLB，再由 Three.js 渲染。设计稿不是游戏截图，现阶段运行游戏无需安装 Blender。
+已按 [C 版樱花公主三视图](sakura-princess-c-turnaround-02.png) 制作 [Blender 静态样板](assets/blender/README.md) 并导出 GLB。运行 `npm run dev` 后，在开发服务器上打开：
+
+- `/?autostart=1`：主游戏，仍使用支持换装和动作的程序化角色。
+- `/sakura.html`：独立预览，可切换正面、侧面、背面和面部近景，对照 [Blender 渲染图](assets/blender/review.png)。预览不包含完整换装，也不随主游戏发布。
+
+查看两者均无需安装 Blender。美术评审和接入计划见[项目交接](docs/HANDOFF.md)。
 
 ## 核心功能
 

@@ -1,6 +1,8 @@
 # 星星娃娃屋 — 完整技术架构参考 (`ARCHITECTURE.md`)
 
-本文档描述当前可运行的 React + Three.js 程序化版本。Blender / GLB 迁移尚未接入，设计目标、工作区状态和下一步见[项目交接](HANDOFF.md)。单品及任务以 `src/game/catalog.ts` 为准。
+本文档描述主游戏的 React + Three.js 程序化版本。单品及任务以 `src/game/catalog.ts` 为准。
+
+独立开发入口 `sakura.html` 由 `src/preview/sakura.ts` 初始化，通过 `GLTFLoader` 和 `MeshoptDecoder` 加载 `assets/preview/sakura-c.glb`。它不使用主游戏的 `DollRig`、衣橱状态或存档。当前生产构建只打包主入口，Workbox 也未预缓存 GLB。迁移边界与验收步骤见[项目交接](HANDOFF.md)。
 
 ---
 
