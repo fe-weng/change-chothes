@@ -137,8 +137,8 @@ function createAnimeBodice(mat: THREE.Material, lowCut = false): THREE.Mesh {
 function createPuffSleeve(mat: THREE.Material, cuffMat?: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   const puff = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 14), mat);
-  puff.scale.set(1.06, 1.16, 1.06);
-  puff.position.set(0, -0.042, 0);
+  puff.scale.set(1.1, 1.31, 1.1);
+  puff.position.set(0, -0.032, 0);
   puff.castShadow = true;
   g.add(puff);
 

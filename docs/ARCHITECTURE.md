@@ -1,6 +1,6 @@
 # 星星娃娃屋 — 完整技术架构参考 (`ARCHITECTURE.md`)
 
-本文档记录项目当前的完整实现细节，所有字段名称、ID、坐标、纹理尺寸与逻辑均与源码保持一一对应。
+本文档描述当前可运行的 React + Three.js 程序化版本。Blender / GLB 迁移尚未接入，设计目标、工作区状态和下一步见[项目交接](HANDOFF.md)。单品及任务以 `src/game/catalog.ts` 为准。
 
 ---
 
@@ -49,7 +49,7 @@
 
 ## 2. 全量图鉴目录 (`src/game/catalog.ts`)
 
-### 2.1 服饰单品（共 56 项，含 12 件隐藏款 & 3 个空/切换占位项）
+### 2.1 衣橱目录（52 件单品，其中 13 件隐藏款；另有 4 个空/切换占位项，共 56 项）
 
 | 分类 | 常规款 ID | 隐藏款 ID (所需星星) | 染色 / 花纹 |
 | --- | --- | --- | --- |
@@ -104,7 +104,12 @@
 - **头发纹理 (`getHairTexture`)**：`256x256` `CanvasTexture`，按 `baseHex` 缓存，包含纵向丝滑发丝明暗与 `0.25~0.45` 高度处的二次元“天使环”高光带。
 - **二次元面部 (`getAnimeFaceTexture`)**：`1024x1024` `CanvasTexture`，按 `anime3:expression:skinTone:blush` 缓存，含高光腮红、多层渐变宝石虹膜、三点高光、翘睫毛与 `ry ≈ 2.0 * rx` 球面 UV 拉伸补偿。
 
-### 3.3 几何体与骨骼动画
+### 3.3 几何体与关节动画
+
+当前 `DollRig` 使用 `THREE.Group` 作为关节和挂载点，而非导入的蒙皮骨架。`createDollRig` 创建角色，`applyOutfitToRig` 根据衣橱 ID 重建挂载内容，`DollhouseViewport` 在每帧驱动关节。替换为 GLB 时应单独适配这三个环节，不能只替换网格文件。
+
+- 脖子与 `headGroup` 同挂在 `torso` 下，歪头时颈根保持稳定。皮肤、脸和眼睑关闭色调映射，头部不接收投影。
+- 默认 `hair-pigtails` 为分层低双卷马尾；`dress-tutu` 仍是原有芭蕾蓬蓬裙，不是设计稿中的樱花裙。手臂初始角度为左右 `−0.22/+0.22`，待机动画过渡到约 `−0.39/+0.39` 弧度。
 
 - **复用几何工具**：
   - `attachCelOutline`（`hairMeshes.ts`）：`MeshBasicMaterial({ side: BackSide })` 反向壳描边，切勿用于 `torsoMesh`。

@@ -6,6 +6,8 @@ This document gives AI coding agents the full architectural context, 3D modeling
 
 ## 1. Project Identity & Design Philosophy
 
+美术迁移请先读 [交接文档](docs/HANDOFF.md)。以 C 版樱花公主三视图为准，先验证 Blender 样板，再接入 Three.js。下文的几何坐标和建模规则描述现有程序化角色，迁移期间保留该实现作为回退。
+
 - **App Name**: 星星娃娃屋 (*Starlight Dollhouse*)
 - **Target Audience**: Primarily a **5-year-old girl on iPad** (landscape & portrait), also responsive on mobile (`390x844`) and desktop (`1440x900`).
 - **Visual Direction**: 2.5D **Miracle Nikki / Love Nikki** (*奇迹暖暖*) cute cel-shaded anime doll aesthetic — bright porcelain skin, large jewel-gradient eyes with specular catchlights, tapered anime hair locks, layered ruffled silhouettes, and soft pastel lighting (`MeshToonMaterial` + warm plum inverted-hull cel outlines).
@@ -16,7 +18,7 @@ This document gives AI coding agents the full architectural context, 3D modeling
 
 ## 2. Essential Commands
 
-Run from `/app/applet` (workspace root):
+Run from the repository root containing `package.json`:
 
 ```bash
 # Development server (port 3000; HMR controlled by DISABLE_HMR env var)
@@ -61,7 +63,7 @@ npx --yes tsx --test src/game/wardrobeLogic.test.ts
     │   ├── TitleScreen.tsx          # Custom SVG emblem + Start button + stats summary
     │   ├── WardrobePanel.tsx        # 9-tab wardrobe drawer, color swatches, 5 fabric patterns, face/skin tab
     │   ├── MissionsModal.tsx        # 6 dress-up missions, live requirement checklist, TTS voice trigger
-    │   ├── CollectionModal.tsx      # 2-tab modal: Sticker album (8) + Hidden item vault (12)
+    │   ├── CollectionModal.tsx      # 2-tab modal: Sticker album (8) + Hidden item vault (13)
     │   ├── AlbumModal.tsx           # Saved PNG postcard gallery (max 12), download & delete
     │   └── UnlockModal.tsx          # Hidden item confirmation / star deficit redirect to missions
     ├── game/
@@ -105,7 +107,7 @@ The doll is an articulated ~4-head anime figure standing flush on the macaron pe
 | `leftArmPivot` / `rightArmPivot` | `torso` | `(±0.148, 0.39, 0)` | Default `rotation.z = ∓0.22`; holds `left/rightUpperSleeveMount` |
 | `leftElbowPivot` / `rightElbowPivot` | `*ArmPivot` | `(0, -0.22, 0)` | Default `rotation.x = -0.26 / -0.44`; holds `left/rightForearmSleeveMount` |
 | `handMount` | `rightElbowPivot` | `(0, -0.20, 0.02)` | Handheld props always attach to the right forearm |
-| `headGroup` | `torso` | `(0, 0.48, 0)` | Neck + head + blink lids |
+| `headGroup` | `torso` | `(0, 0.48, 0)` | Head + blink lids; neck is a sibling under torso at the same origin |
 | `hairMount` / `headwearMount` | `headGroup` | `(0, 0.295, 0)` | Centered on `headMesh` (`SphereGeometry(0.255)` scaled `(0.96, 1.02, 0.93)`) |
 | `blinkLids` | `headGroup` | `(±0.082, 0.268, 0.228)` | `visible = false` except during periodic 3.4s blink |
 | Stage pedestal top | `stage.group` | `y = 0.0` | Floor is at `y = -0.18`; contact shadow plane at `y = 0.008` |

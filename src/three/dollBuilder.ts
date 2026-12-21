@@ -54,21 +54,13 @@ function createAnimeHeadGeometry(): THREE.BufferGeometry {
     v.y *= 1.02;
     v.z *= 0.93;
 
-    // Gentle anime cheek softness
-    if (v.z > 0.04 && v.y < 0.01 && v.y > -0.14) {
-      const cheekMask =
-        Math.exp(-Math.pow((Math.abs(v.x) - 0.1) / 0.095, 2)) *
-        Math.exp(-Math.pow((v.y + 0.06) / 0.075, 2));
-      v.z += cheekMask * 0.012;
-      v.x += Math.sign(v.x) * cheekMask * 0.005;
-    }
-
-    // Smooth Miracle Nikki heart-shaped V-chin taper
-    if (v.y < -0.05) {
-      const t = Math.min(1, (-0.05 - v.y) / 0.2);
-      v.x *= 1 - Math.pow(t, 1.25) * 0.28;
-      v.z *= 1 - Math.pow(t, 1.35) * 0.14;
-    }
+    const front = THREE.MathUtils.smoothstep(v.z, 0.04, 0.19);
+    const jaw = THREE.MathUtils.smoothstep(-v.y, 0.075, 0.25);
+    const cheeks = Math.exp(-(((Math.abs(v.x) - 0.115) / 0.08) ** 2 + ((v.y + 0.084) / 0.065) ** 2));
+    const nose = Math.exp(-((v.x / 0.023) ** 2 + ((v.y + 0.082) / 0.026) ** 2));
+    v.x *= 1 - 0.14 * jaw;
+    v.z += front * (0.014 * cheeks + 0.016 * nose + 0.038 * jaw);
+    v.y += jaw * 0.012;
 
     pos.setXYZ(i, v.x, v.y, v.z);
   }
@@ -88,7 +80,8 @@ function createAnimeLegMesh(mat: THREE.Material, outlineColor: string): THREE.Me
     new THREE.Vector2(0.034, -0.76),
     new THREE.Vector2(0.0, -0.77),
   ];
-  const lathe = new THREE.Mesh(new THREE.LatheGeometry(pts.reverse(), 24), mat);
+  const profile = new THREE.SplineCurve(pts.reverse()).getPoints(32);
+  const lathe = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), mat);
   lathe.castShadow = true;
   attachCelOutline(lathe, 1.032, outlineColor);
   return lathe;
@@ -113,7 +106,7 @@ function createAnimeUpperArm(mat: THREE.Material, outlineColor: string): THREE.G
   return g;
 }
 
-function createAnimeForearmAndHand(mat: THREE.Material, outlineColor: string): THREE.Group {
+function createAnimeForearmAndHand(mat: THREE.Material, outlineColor: string, side: -1 | 1): THREE.Group {
   const g = new THREE.Group();
 
   const pts = [
@@ -132,15 +125,22 @@ function createAnimeForearmAndHand(mat: THREE.Material, outlineColor: string): T
   g.add(elbow);
 
   const palm = new THREE.Mesh(new THREE.SphereGeometry(0.037, 16, 14), mat);
-  palm.scale.set(0.84, 1.15, 0.65);
+  palm.scale.set(0.86, 0.91, 0.59);
   palm.position.set(0, -0.205, 0.006);
   palm.castShadow = true;
   attachCelOutline(palm, 1.038, outlineColor);
   g.add(palm);
 
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.022, 6, 10), mat);
-  thumb.position.set(0, -0.194, 0.03);
-  thumb.rotation.x = 0.55;
+  const fingerLengths = [0.025, 0.032, 0.029, 0.019];
+  fingerLengths.forEach((length, index) => {
+    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, length, 4, 8), mat);
+    finger.position.set(side * (index - 1.5) * 0.015, -0.221 - length / 2, 0.01);
+    finger.rotation.set(-0.22, 0, side * (index - 1.5) * 0.11);
+    g.add(finger);
+  });
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.026, 5, 10), mat);
+  thumb.position.set(-side * 0.031, -0.209, 0.016);
+  thumb.rotation.set(-0.32, 0, -side * 0.7);
   g.add(thumb);
 
   return g;
@@ -154,11 +154,13 @@ export function createDollRig(initialOutfit: DollOutfit, maxAnisotropy: number):
   const outlineCol = '#7A4F5C';
 
   const skinMat = new THREE.MeshToonMaterial({
+    toneMapped: false,
     color: initialOutfit.skinTone,
     gradientMap,
   });
 
   const faceMat = new THREE.MeshToonMaterial({
+    toneMapped: false,
     color: 0xffffff,
     map: getAnimeFaceTexture(
       initialOutfit.expression,
@@ -170,6 +172,7 @@ export function createDollRig(initialOutfit: DollOutfit, maxAnisotropy: number):
   });
 
   const blinkLidMat = new THREE.MeshToonMaterial({
+    toneMapped: false,
     color: adjustHex(initialOutfit.skinTone, -0.02),
     gradientMap,
   });
@@ -273,8 +276,8 @@ export function createDollRig(initialOutfit: DollOutfit, maxAnisotropy: number):
   rightElbowPivot.rotation.x = -0.44;
   rightArmPivot.add(rightElbowPivot);
 
-  leftElbowPivot.add(createAnimeForearmAndHand(skinMat, outlineCol));
-  rightElbowPivot.add(createAnimeForearmAndHand(skinMat, outlineCol));
+  leftElbowPivot.add(createAnimeForearmAndHand(skinMat, outlineCol, -1));
+  rightElbowPivot.add(createAnimeForearmAndHand(skinMat, outlineCol, 1));
 
   const leftForearmSleeveMount = new THREE.Group();
   leftElbowPivot.add(leftForearmSleeveMount);
@@ -291,15 +294,21 @@ export function createDollRig(initialOutfit: DollOutfit, maxAnisotropy: number):
   headGroup.position.set(0, 0.48, 0);
   torso.add(headGroup);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.11, 18), skinMat);
-  neck.position.set(0, 0.04, 0);
-  attachCelOutline(neck, 1.035, outlineCol);
-  headGroup.add(neck);
+  const neckProfile = new THREE.SplineCurve([
+    new THREE.Vector2(0.086, -0.056),
+    new THREE.Vector2(0.057, -0.033),
+    new THREE.Vector2(0.047, -0.01),
+    new THREE.Vector2(0.045, 0.045),
+    new THREE.Vector2(0.057, 0.086),
+  ]);
+  const neck = new THREE.Mesh(new THREE.LatheGeometry(neckProfile.getPoints(18), 28), skinMat);
+  neck.position.copy(headGroup.position);
+  attachCelOutline(neck, 1.018, outlineCol);
+  torso.add(neck);
 
   const headMesh = new THREE.Mesh(createAnimeHeadGeometry(), faceMat);
   headMesh.position.set(0, 0.295, 0);
   headMesh.castShadow = true;
-  headMesh.receiveShadow = true;
   attachCelOutline(headMesh, 1.016, outlineCol);
   headGroup.add(headMesh);
 

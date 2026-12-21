@@ -223,7 +223,7 @@ export function getAnimeFaceTexture(
 
   const cx = w / 2; // 512 = +Z front
   const eyeY = 552;
-  const eyeOffsetX = 56;
+  const eyeOffsetX = 60;
 
   // Soft luminous 2D anime facial highlight across cheeks and forehead
   const glowGrad = ctx.createRadialGradient(cx, 560, 20, cx, 560, 175);
@@ -237,15 +237,15 @@ export function getAnimeFaceTexture(
   if (blush || expression === 'shy') {
     const alpha = expression === 'shy' ? 0.58 : 0.42;
     for (const side of [-1, 1]) {
-      const bx = cx + side * 66;
-      const by = 630;
-      const grad = ctx.createRadialGradient(bx, by, 4, bx, by, 44);
+      const bx = cx + side * 76;
+      const by = 632;
+      const grad = ctx.createRadialGradient(0, 0, 3, 0, 0, 44);
       grad.addColorStop(0, `rgba(255, 114, 152, ${alpha})`);
       grad.addColorStop(0.55, `rgba(255, 152, 182, ${alpha * 0.48})`);
       grad.addColorStop(1, 'rgba(255, 114, 152, 0)');
       ctx.save();
       ctx.translate(bx, by);
-      ctx.scale(0.75, 1.38);
+      ctx.scale(1.1, 1.45);
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(0, 0, 44, 0, Math.PI * 2);
@@ -302,7 +302,7 @@ export function getAnimeFaceTexture(
     // Large dreamy anime sclera oval
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(ex, ey, 30, 64, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex, ey + 3, 33, 62, 0, 0, Math.PI * 2);
     ctx.clip();
 
     ctx.fillStyle = '#FFFFFF';
@@ -320,13 +320,13 @@ export function getAnimeFaceTexture(
     const irisCy = ey + 4;
     const irisGrad = ctx.createLinearGradient(0, irisCy - 52, 0, irisCy + 52);
     irisGrad.addColorStop(0, '#36192A');
-    irisGrad.addColorStop(0.35, '#763453');
-    irisGrad.addColorStop(0.7, '#CE6783');
-    irisGrad.addColorStop(1, '#FFD5BA');
+    irisGrad.addColorStop(0.38, '#722046');
+    irisGrad.addColorStop(0.72, '#D84576');
+    irisGrad.addColorStop(1, '#FFBE97');
 
     ctx.fillStyle = irisGrad;
     ctx.beginPath();
-    ctx.ellipse(irisCx, irisCy, 22, 52, 0, 0, Math.PI * 2);
+    ctx.ellipse(irisCx, irisCy, 27, 56, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Crisp outer iris rim
@@ -335,15 +335,25 @@ export function getAnimeFaceTexture(
     ctx.stroke();
 
     // Luminous warm crescent at lower iris
-    ctx.fillStyle = 'rgba(255, 232, 206, 0.78)';
-    ctx.beginPath();
-    ctx.ellipse(irisCx, irisCy + 28, 15, 17, 0, 0, Math.PI);
-    ctx.fill();
+    ctx.save();
+    ctx.translate(irisCx, irisCy);
+    ctx.scale(1, 2);
+    ctx.fillStyle = '#ffdeb4';
+    for (let ray = -5; ray <= 5; ray++) {
+      ctx.save();
+      ctx.rotate(ray * 0.24);
+      ctx.globalAlpha = ray % 2 ? 0.3 : 0.55;
+      ctx.beginPath();
+      ctx.ellipse(0, 20, 1.4, ray % 2 ? 3 : 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
 
     // Deep glossy anime pupil
     ctx.fillStyle = '#210F1B';
     ctx.beginPath();
-    ctx.ellipse(irisCx, irisCy - 2, 10.5, 23, 0, 0, Math.PI * 2);
+    ctx.ellipse(irisCx, irisCy - 7, 12, 27, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (starry) {
@@ -360,7 +370,7 @@ export function getAnimeFaceTexture(
     // Iconic large Miracle Nikki specular catchlights
     ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
     ctx.beginPath();
-    ctx.ellipse(irisCx - 9, irisCy - 23, 8, 17, -0.12, 0, Math.PI * 2);
+    ctx.ellipse(irisCx - 11, irisCy - 24, 6.6, 13, -0.12, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.beginPath();
@@ -375,25 +385,30 @@ export function getAnimeFaceTexture(
 
     // Thick velvety upper eyelash arc + delicate winged outer tips
     ctx.strokeStyle = '#2E1722';
-    ctx.lineWidth = 8.6;
+    ctx.lineWidth = 10;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(ex - side * 29, ey - 10);
     ctx.bezierCurveTo(
       ex - side * 14,
-      ey - 71,
+      ey - 77,
       ex + side * 16,
-      ey - 71,
+      ey - 85,
       ex + side * 31,
       ey - 13
     );
     ctx.stroke();
 
-    ctx.lineWidth = 4.6;
-    ctx.beginPath();
-    ctx.moveTo(ex + side * 26, ey - 26);
-    ctx.lineTo(ex + side * 35, ey - 38);
-    ctx.stroke();
+    ctx.fillStyle = '#401C2B';
+    for (const [offset, height] of [[14, 53], [22, 41], [28, 26]]) {
+      const start = ex + side * offset;
+      const top = ey - height;
+      ctx.beginPath();
+      ctx.moveTo(start - side * 4, top);
+      ctx.quadraticCurveTo(start + side * 5, top - 5, start + side * 10, top - 22);
+      ctx.quadraticCurveTo(start + side * 8, top - 3, start + side * 2, top + 5);
+      ctx.fill();
+    }
 
     ctx.lineWidth = 3.4;
     ctx.beginPath();
@@ -464,25 +479,36 @@ export function getAnimeFaceTexture(
   // Minimal delicate anime nose dot
   ctx.fillStyle = adjustHex(skinTone, -0.13);
   ctx.beginPath();
-  ctx.ellipse(cx, 624, 2.8, 4.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, 624, 2.3, 3.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff4dd';
+  ctx.beginPath();
+  ctx.ellipse(cx - 2, 616, 2.2, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Sweet anime cherry lips
   ctx.strokeStyle = '#C8526E';
   ctx.lineWidth = 4.6;
   ctx.lineCap = 'round';
-  if (expression === 'giggle' || expression === 'starry') {
-    ctx.fillStyle = '#FF7E9C';
+  if (expression === 'giggle' || expression === 'starry' || expression === 'smile') {
+    const lips = ctx.createLinearGradient(0, 651, 0, 695);
+    lips.addColorStop(0, '#762337');
+    lips.addColorStop(0.55, '#DE5A62');
+    lips.addColorStop(1, '#FFB39A');
+    ctx.fillStyle = lips;
+    ctx.strokeStyle = '#A83E47';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(cx - 14, 654);
-    ctx.quadraticCurveTo(cx, 658, cx + 14, 654);
-    ctx.bezierCurveTo(cx + 12, 690, cx - 12, 690, cx - 14, 654);
+    ctx.moveTo(cx - 20, 653);
+    ctx.quadraticCurveTo(cx, 647, cx + 20, 653);
+    const depth = expression === 'smile' ? 698 : 711;
+    ctx.bezierCurveTo(cx + 14, depth, cx - 14, depth, cx - 20, 653);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#FFB3C6';
+    ctx.fillStyle = '#FFF7EA';
     ctx.beginPath();
-    ctx.ellipse(cx, 675, 8.5, 8.5, 0, 0, Math.PI);
+    ctx.ellipse(cx, 653, 13, 5, 0, 0, Math.PI);
     ctx.fill();
   } else if (expression === 'sleepy') {
     ctx.fillStyle = '#E87A94';

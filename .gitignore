@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+# WeCode generated runtime files
+.wecode/
+.vscode/
+/open.wecode

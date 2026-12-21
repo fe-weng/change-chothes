@@ -365,37 +365,44 @@ export function buildHairMesh(id: string, color: string, maxAnisotropy = 4): THR
       group.add(pin);
     }
   } else if (id === 'hair-pigtails') {
-    group.add(createAnimeHairBase(hairMat, outlineColor, 'parted', true));
+    group.add(createAnimeHairBase(hairMat, outlineColor, 'parted', false));
 
     for (const side of [-1, 1]) {
-      const bow = createTailoredBow('#FF7EA1', 0.82, true);
-      bow.position.set(side * 0.255, 0.15, -0.015);
-      bow.rotation.set(0.1, side * 0.75, side * -0.35);
+      const bow = createTailoredBow('#FF7EA1', 0.86, true);
+      bow.position.set(side * 0.237, -0.137, 0.086);
+      bow.rotation.set(0.1, side * 0.32, side * 0.17);
       group.add(bow);
 
       const offsets = [
-        { dx: 0, dz: 0, len: 1.0 },
-        { dx: side * 0.036, dz: 0.036, len: 0.86 },
-        { dx: side * 0.032, dz: -0.042, len: 0.92 },
+        { dx: 0, dz: -0.085, len: 1, width: 1 },
+        { dx: 0.044, dz: -0.025, len: 0.81, width: 0.75 },
+        { dx: -0.027, dz: 0.018, len: 0.93, width: 0.64 },
+        { dx: 0.073, dz: -0.056, len: 0.94, width: 0.34 },
       ];
       for (const off of offsets) {
-        const l = off.len;
+        const curlPoint = (radius: number, drop: number, depth: number) =>
+          new THREE.Vector3(side * (radius + off.dx * Math.min(drop * 7, 1)),
+            -0.135 - drop * off.len, depth + off.dz);
         const tailGeo = createTaperedLock(
           [
-            new THREE.Vector3(side * 0.242, 0.15, -0.025),
-            new THREE.Vector3(side * 0.4 + off.dx, 0.1, -0.035 + off.dz),
-            new THREE.Vector3(side * 0.45 + off.dx, -0.1 * l, -0.01 + off.dz),
-            new THREE.Vector3(side * 0.37 + off.dx, -0.31 * l, 0.045 + off.dz),
-            new THREE.Vector3(side * 0.43 + off.dx, -0.45 * l, -0.02 + off.dz),
+            curlPoint(0.207, 0, 0.012),
+            curlPoint(0.286, 0.092, 0.012),
+            curlPoint(0.353, 0.208, -0.026),
+            curlPoint(0.335, 0.296, -0.052),
+            curlPoint(0.273, 0.388, -0.02),
+            curlPoint(0.292, 0.475, 0.026),
+            curlPoint(0.374, 0.493, 0.038),
+            curlPoint(0.402, 0.43, 0.02),
+            curlPoint(0.366, 0.41, 0),
           ],
-          [0.054, 0.078, 0.068, 0.045, 0.01],
-          22,
+          [0.04, 0.079, 0.084, 0.076, 0.059, 0.045, 0.031, 0.016, 0.002].map(radius => radius * off.width),
+          42,
           12,
           0.72
         );
         const tail = new THREE.Mesh(tailGeo, hairMat);
         tail.castShadow = true;
-        attachCelOutline(tail, 1.03, outlineColor);
+        attachCelOutline(tail, 1.008, outlineColor);
         group.add(tail);
       }
     }
