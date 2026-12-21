@@ -69,9 +69,9 @@ def material(name, code, rough=.48, metal=0):
 
 
 skin = material('蜜桃瓷肌', 'ffceb3')
-hair = material('巧克力栗', '68372f', .32)
-light = material('焦糖发束', '824734', .31)
-fine = material('铜棕发丝', 'a45e43', .4)
+hair = material('巧克力栗', '62352f', .49)
+light = material('焦糖发束', '794234', .46)
+fine = material('铜棕发丝', '995d4a', .52)
 pink = material('樱粉绸缎', 'dc7188', .32)
 rose = material('玫瑰缎带', 'c94067', .31)
 lining = material('花瓣里衬', 'f49ca6')
@@ -153,7 +153,7 @@ def lock(name, mat, control, ratio=.56, grooves=False, axis=(0,1,0)):
     def surface(time, around):
         center, across, normal = frames[round(time*steps)]
         angle = around*tau
-        volume = 1+.027*cos(9*angle+time*4)+.016*sin(14*angle-time*5) if grooves else 1
+        volume = 1+.017*cos(9*angle+time*4)+.009*sin(14*angle-time*5) if grooves else 1
         return center + (across*sin(angle)+normal*cos(angle))*volume
     sheet(name, mat, steps, 64 if grooves else 16, surface)
     if grooves:
@@ -257,27 +257,35 @@ sheet('发根', hair, 64, 160, cap)
 for sign in (-1,1):
     def curl(points, shade=hair, ratio=.56):
         lock('卷发',shade,[(sign*pos,front,down,radius) for pos,front,down,radius in points],ratio,True)
-    for index in range(9):
-        angle = -.48+index*.36
+    for index, root_angle in enumerate((-.48,-.13,.26,.58,.99,1.42,1.76,2.16,2.46)):
+        phase = 1.7*index+.6*sign
+        angle = root_angle+.038*sin(phase)
+        breadth = .233+.023*cos(phase)
         def comb(time, around):
             sweep = time*1.49
-            part = angle+.22*sin(around*tau)+(.45+index*.016)*sin(time*pi*.72)
-            radius = 1+.05*cos(tau*around)+.016*cos(3*tau*around+time*4)
+            flow = time*time*(3-2*time)
+            part = angle+breadth*sin(around*tau)+(.97-.22*angle)*flow
+            part += .065*sin(phase+time*3)*sin(pi*time)
+            radius = 1+.033*cos(tau*around)+.006*cos(3*tau*around+time*4+phase)
+            radius -= (.12 if index == 0 else .043)*exp(-(time/.083)**2)
             width = 137*sin(sweep)*radius
             depth = -10-136*cos(sweep)*sin(part)*radius
             height = 178-129*cos(sweep)*cos(part)*radius
             gather = time**3
-            return sign*(width-31*gather), depth-36*gather, height+105*gather
+            seam = 2.3*sin(3*part+.4)*(1-time)**3
+            return seam+sign*(width-31*gather), depth-36*gather, height+105*gather
         sheet('梳纹 · 中分',hair,52,40,comb)
-        for offset in (.024,.08):
-            stroke('梳纹高光',fine,[(*comb(time,offset),sin(pi*time)) for time in np.linspace(0,1,55)],.58)
+        for offset in (-.11,.035,.064):
+            stroke('梳纹高光',fine,[(*comb(time,offset+.018*sin(phase+time*5)),sin(pi*time)) for time in np.linspace(0,1,55)],.4)
+    curl([(99,-56,236,8),(104,-47,266,24),(109,-44,289,26),(120,-49,319,32),(139,-56,345,19)],hair,1.53)
     curl([(0,45,74,4),(62,65,99,30),(103,48,151,32),(118,36,210,23),(104,14,265,14),(96,6,289,3)])
     curl([(9,78,86,4),(74,88,122,15),(120,60,172,12),(145,41,212,6),(137,37,239,2),(121,35,247,.2)],light)
     curl([(68,79,146,9),(88,69,188,14),(82,58,229,11),(77,54,251,6),(65,56,260,.3)],light)
     curl([(104,-36,271,14),(122,-52,314,33),(156,-64,364,42),(145,-61,397,41),(119,-48,436,31),(136,-36,465,23),(171,-35,460,14),(176,-35,444,7),(164,-34,440,.3)])
     curl([(107,-25,283,10),(138,-26,331,19),(154,-19,370,23),(135,-15,403,21),(112,-12,436,14),(118,-7,460,9),(143,-6,472,.3)],light)
     curl([(110,-78,303,11),(164,-92,347,23),(183,-86,386,19),(157,-80,422,16),(147,-76,452,14),(166,-66,480,12),(158,-48,496,8),(137,-36,496,4),(132,-35,484,.3)])
-    curl([(120,-40,318,4),(180,-37,340,8),(205,-32,374,5),(197,-31,398,3),(183,-30,406,.3)],light)
+    curl([(120,-40,318,4),(180,-37,340,7),(211,-32,373,4),(204,-31,400,2),(183,-30,406,.3)],light)
+    curl([(114,-13,304,2),(144,-7,333,6),(171,-3,369,5),(162,3,398,3),(134,4,419,.2)],light)
     curl([(145,-48,389,6),(186,-47,412,10),(204,-46,438,8),(195,-45,457,5),(172,-42,464,.2)],light)
     curl([(97,44,108,2),(137,27,157,4),(143,32,191,2),(131,43,204,.2)],light)
     curl([(86,58,182,3),(85,61,222,7),(76,63,252,5),(64,61,266,2),(53,57,263,.15)],hair)
@@ -361,7 +369,7 @@ stroke('金冠',gold,[crown(angle) for angle in np.linspace(-1.37,1.37,90)],4)
 for sign in (-1,1):
     bow((sign*109,22,288),.99)
     bow((sign*110,-104,291),.95,-1)
-    lathe('束发绸带',rose,[(272,19,38,sign*107,-40),(280,25,61,sign*107,-40),(296,24,62,sign*107,-40),(302,22,44,sign*107,-40)])
+    lathe('束发绸带',rose,[(282,19,35,sign*107,-40),(286,22,39,sign*107,-40),(292,22,39,sign*107,-40),(296,19,36,sign*107,-40)])
     for index in range(1,9):
         angle = sign*index*.145
         center = Vector(crown(angle))

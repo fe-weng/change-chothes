@@ -31,7 +31,6 @@ function tunePreviewMaterial(material: THREE.MeshStandardMaterial) {
     material.color.offsetHSL(0, 0, 0.012);
     material.emissive.copy(material.color);
     material.emissiveIntensity = 0.01;
-    material.roughness = Math.min(material.roughness, 0.38);
   }
 }
 
