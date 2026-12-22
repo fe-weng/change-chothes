@@ -71,11 +71,14 @@ def material(name, code, rough=.48, metal=0):
 skin = material('蜜桃瓷肌', 'ffceb3')
 hair = material('巧克力栗', '62352f', .49)
 light = material('焦糖发束', '794234', .46)
-fine = material('铜棕发丝', '995d4a', .52)
+fine = material('铜棕发丝', 'a66b55', .49)
+strand = material('栗色发影', '49232a', .56)
+petal_white = material('樱冠瓷白', 'fff5ec', .41)
 pink = material('樱粉绸缎', 'dc7188', .32)
 rose = material('玫瑰缎带', 'c94067', .31)
 lining = material('花瓣里衬', 'f49ca6')
 cream = material('香草蕾丝', 'fff0d9')
+ivory = material('杏仁纱', 'f6d7bf', .62)
 gold = material('香槟金', 'ffb548', .27, .58)
 thread = material('淡金绣线', 'ffcf83', .38, .25)
 shoe = material('覆盆子漆皮', 'ba365c', .22)
@@ -114,13 +117,14 @@ def spline(keys, time):
     return start + .5*blend*(end-before + blend*(2*before-5*start+4*end-after + blend*(3*(start-end)+after-before)))
 
 
-def lathe(name, mat, profile, folds=0, cols=64):
+def lathe(name, mat, profile, folds=0, cols=64, scallop=0):
     keys = np.array(profile, float)
     def sample(time, around):
         down, width, depth, center, front, *ripples = spline(keys, time)
         angle = tau*around
         wave = ripples[0]*cos(folds*angle+.4*sin(time*pi)) if ripples else 0
-        return center+(width+wave)*sin(angle), front+(depth+wave)*cos(angle), down
+        hem = scallop*time**3*cos(folds*angle)
+        return center+(width+wave)*sin(angle), front+(depth+wave)*cos(angle), down-hem
     return sheet(name, mat, len(keys)*4, cols, sample)
 
 
@@ -157,8 +161,8 @@ def lock(name, mat, control, ratio=.56, grooves=False, axis=(0,1,0)):
         return center + (across*sin(angle)+normal*cos(angle))*volume
     sheet(name, mat, steps, 64 if grooves else 16, surface)
     if grooves:
-        for offset in (-.14, .07, .095):
-            stroke('发丝', fine, [(*surface(time, offset+.04*sin(time*5)), sin(pi*time)**.65) for time in np.linspace(0,1,steps+1)], .51)
+        for offset, tint in ((-.14,fine),(-.065,strand),(.07,fine),(.095,fine),(.41,strand),(.54,fine)):
+            stroke('发丝', tint, [(*surface(time, offset+.038*sin(time*5+offset)), sin(pi*time)**.85) for time in np.linspace(0,1,steps+1)], .39)
 
 
 def gem(name, mat, center, size):
@@ -197,6 +201,9 @@ def paint():
         field = ((distance-center)/width)**2+((down-level)/height)**2
         ink(color, np.clip((1-field)/softness,0,1)*strength)
     ink('ffdac2', 1)
+    ink('d88070', .35*np.clip((distance-54)/41,0,1)**2+.28*np.clip((down-273)/26,0,1)**2)
+    ink('fff1d9', .26*np.exp(-(distance/32)**2-((down-236)/23)**2))
+    ink('bf5e55', .20*np.exp(-((distance-46)/26)**2-((down-198)/9)**2))
     ink('ff7d78', .71*np.exp(-((distance-59)/20)**2-((down-247)/12)**2))
     dot(0,245,8,5,'ef8976',.58,1)
     dot(0,243,1.25,1,'fffceb')
@@ -214,26 +221,32 @@ def paint():
     inside = (level>upper)&(level<lower)&(iris<1)
     ink('451427', inside)
     ink('d53265', inside*np.clip((level+13)/26,0,1)*np.clip((1-iris)*10,0,1))
-    ink('ff967c', inside*np.exp(-((iris-.76)/.15)**2)*np.clip(level/13,0,1))
+    rays = np.arctan2(level-1, distance-41)
+    glints = .78+.13*np.sin(29*rays)+.09*np.sin(53*rays)
+    ink('ffaf8a', inside*np.exp(-((iris-.76)/.17)**2)*np.clip(level/13,0,1)*glints)
+    ink('fa76a4', inside*np.exp(-((iris-.88)/.045)**2)*.32)
     dot(41,220,8.5,13,'461027',.94,.35)
     dot(41,228,5,6,'b62a54',.72,1)
     ink('421a21', (abs(local)<1)&(level<upper+1.5)&(level>upper-(4+local*2)*arch-1))
     ink('753435', (local>.1)&(level>lower-1)&(level<lower+.6)&(local<1))
-    for start, height, length in [(52,199,9),(58,202,11),(62,206,12),(65,212,11),(66,218,9)]:
+    for start, height, length in [(50,198,6),(54,200,8),(58,202,10),(62,206,11),(65,212,10),(66,218,7)]:
         fraction = (distance-start)/length
-        ink('411923', (fraction>0)&(fraction<1)&(abs(down-height+6*fraction**2)<3.4*(1-fraction)))
-    dot(41-side*6,212,3.9,3.7,'fffdf5')
+        ink('411923', (fraction>0)&(fraction<1)&(abs(down-height+6*fraction**2)<2.65*(1-fraction)))
+    dot(41-side*6,212,8,7,'ffc9df',.34,1)
+    dot(41-side*6,212,4.4,4.1,'fffdf5')
+    dot(41-side*1.2,207,1.25,1.15,'fff8df')
     dot(41+side*8,219,1.7,1.6,'fff6d4')
     for center, height, radius in [(34,232,1.3),(45,235,1.2),(50,230,2),(38,236,.7)]:
         dot(center,height,radius,radius,'fff2c7')
     brow = (distance-43)/19
     ink('97503b', abs(down-173-6*brow**2)<2.4*(1-brow**2))
     smile = distance/16
-    mouth = (down>262+1.7*smile**2)&(down<277-14*smile**2)
+    mouth = (down>262-.75*smile**2)&(down<277-11*smile**2-5*smile**6)
     ink('802929', mouth)
     ink('ff8980', mouth & (down>268+6*smile**2))
     ink('fffdf4', mouth & (down<265-5*smile**2)&(down>262.6))
-    dot(15,264,1.8,1.6,'782723')
+    dot(15,262,1.1,1,'782723')
+    dot(0,280,6,1.5,'fff5da',.62,1)
     image = bpy.data.images.new('樱桃微笑 · 彩绘', size, size, alpha=False)
     image.pixels.foreach_set(pixels.ravel())
     image.pack()
@@ -249,7 +262,7 @@ def cap(time, around):
     angle = tau*around
     limit = 1.03+1.79*(1-exp(-((1-cos(angle))/.49)**1.6))
     polar = limit*time
-    volume = 1+.012*sin(20*angle+polar*4)*sin(polar)
+    volume = 1+.008*sin(20*angle+polar*4)*sin(polar)
     return 132*sin(polar)*sin(angle)*volume, 132*sin(polar)*cos(angle)*volume-10, 178-125*cos(polar)
 
 
@@ -263,7 +276,7 @@ for sign in (-1,1):
         breadth = .233+.023*cos(phase)
         def comb(time, around):
             sweep = time*1.49
-            flow = time*time*(3-2*time)
+            flow = time**1.65*(2.3-1.3*time)
             part = angle+breadth*sin(around*tau)+(.97-.22*angle)*flow
             part += .065*sin(phase+time*3)*sin(pi*time)
             radius = 1+.033*cos(tau*around)+.006*cos(3*tau*around+time*4+phase)
@@ -275,8 +288,8 @@ for sign in (-1,1):
             seam = 2.3*sin(3*part+.4)*(1-time)**3
             return seam+sign*(width-31*gather), depth-36*gather, height+105*gather
         sheet('梳纹 · 中分',hair,52,40,comb)
-        for offset in (-.11,.035,.064):
-            stroke('梳纹高光',fine,[(*comb(time,offset+.018*sin(phase+time*5)),sin(pi*time)) for time in np.linspace(0,1,55)],.4)
+        for offset, tint in ((-.135,strand),(-.08,fine),(.035,fine),(.105,strand)):
+            stroke('梳纹',tint,[(*comb(time,offset+.018*sin(phase+time*5)),sin(pi*time)) for time in np.linspace(0,1,55)],.44)
     curl([(99,-56,236,8),(104,-47,266,24),(109,-44,289,26),(120,-49,319,32),(139,-56,345,19)],hair,1.53)
     curl([(0,45,74,4),(62,65,99,30),(103,48,151,32),(118,36,210,23),(104,14,265,14),(96,6,289,3)])
     curl([(9,78,86,4),(74,88,122,15),(120,60,172,12),(145,41,212,6),(137,37,239,2),(121,35,247,.2)],light)
@@ -332,7 +345,8 @@ def flower(center, radius, mat=cream, angle=0, tilt=0):
         def petal(time, around):
             width = sin(pi*time)**.6*(.22+.29*time)
             length = time-.085*time**5*exp(-14*sin(around*tau)**2)
-            cup = .15*time+.16*time**4+.11*width*cos(around*tau)+.08*sin(around*tau)**2
+            thickness = .30 if mat == petal_white else .11
+            cup = .15*time+.16*time**4+thickness*width*cos(around*tau)+.08*sin(around*tau)**2
             return Vector(center)+radius*(outward*length+across*width*sin(tau*around)+normal*cup)
         sheet('八重樱 · 花瓣',mat,10,12,petal)
     gem('花蕊',gold, Vector(center)+normal*.2*radius,(radius*.21,)*3)
@@ -344,17 +358,24 @@ def bow(center, scale, facing=1, long=False):
     for sign in (-1,1):
         def loop(time, around):
             angle = tau*around
-            width = 9+18*sin(time*2.08)
-            return local(sign*(3+48*time+4*sin(pi*time)+4*cos(angle)*time),
-                         (5+8*time)*cos(angle)+3*sin(2.5*pi*sin(angle))*sin(pi*time),
-                         width*sin(angle)-5*time)
+            if not long:
+                return local(sign*(3+48*time+4*sin(pi*time)+4*cos(angle)*time),
+                             (5+8*time)*cos(angle)+3*sin(2.5*pi*sin(angle))*sin(pi*time),
+                             (9+18*sin(time*2.08))*sin(angle)-5*time)
+            width = 8+20*sin(time*2.13)
+            fold = sin(2.25*pi*sin(angle)+.48*sign+.6*time)
+            pinch = (1-time)**.7*sin(pi*time)**.55
+            return local(sign*(3+48*time+4*sin(pi*time)+4*cos(angle)*time-5*time**3*sin(angle)**2),
+                         (5+9*time+6*fold*pinch)*cos(angle),
+                         width*sin(angle)-(6+sign)*time+2*fold*pinch)
         sheet('缎带 · 蝶翼',pink,26,48,loop,True,1.4)
         stroke('滚边',lining,[loop(1,index/64) for index in range(64)],.85,True)
         def tail(time, across):
             offset = across*2-1
-            return local(sign*(8+(40 if long else 21)*time+offset*(10+time*16)),
-                         -2+time*(83 if long else 4)+4*sin(offset*4+time*2)-6*offset*time*long,
-                         7+(98 if long else 51)*time-17*offset*time**3)
+            drape = sin(pi*time)*long
+            return local(sign*(8+(40 if long else 21)*time+offset*(10+time*16)+5*drape),
+                         -2+time*(83 if long else 4)+(4+3*drape)*sin(offset*4+time*2)-6*offset*time*long+8*drape,
+                         7+(98 if long else 51)*time-(17*offset+5*long*(1-offset**2))*time**3)
         sheet('缎带 · 垂尾',pink,24,24,tail,False,1.6)
         for edge in (0,1):
             stroke('绸边',lining,[tail(index/32,edge) for index in range(33)],.9)
@@ -378,10 +399,12 @@ for sign in (-1,1):
             flower(center+Vector((0,5,-5)), 14 if index==5 else 10, lining if index==3 else cream,angle*.54)
         if index in (3,6,8):
             lock('金叶',gold,[(*center,1),(*(center+Vector((sign*6,1,-11))),6),(*(center+Vector((sign*14,1,-20))),.2)],.32)
-flower((0,62,42),33)
-star((0,73,41),15)
-flower((0,-55,46),28,cream,pi)
-star((0,-66,46),13,-1)
+for sign in (-1,1):
+    stroke('花冠拱托',gold,[(sign*24*sin(pi*time),60-71*time,61-8*sin(pi*time)-8*time) for time in np.linspace(0,1,36)],2.4)
+    lock('冠心托叶',gold,[(0,52,64,2),(sign*19,49,49,6),(sign*34,41,36,.2)],.42)
+gem('花托',gold,(0,51,48),(13,9,14))
+flower((0,57,43),34,petal_white,0,.32)
+star((0,68,40),15)
 section('04 · 身体与手部')
 lathe('颈肩',skin,[(265,20,21,0,4),(310,20,21,0,4),(320,26,27,0,3),(334,73,42,0,0),(360,70,44,0,0)])
 for sign in (-1,1):
@@ -389,20 +412,21 @@ for sign in (-1,1):
     gem('耳窝',material('耳粉','e99a80'),(101*sign,43,239),(5,10,14))
     gem('珠坠',cream,(98*sign,45,257),(5,5,6))
     lathe('手臂与手掌',skin,[(365,21,22,76*sign,0),(411,18,19,87*sign,2),(449,16,17,103*sign,4),(468,17,17,115*sign,7),(497,14,14,136*sign,11),(524,10,11,156*sign,16),(537,14,11,170*sign,22),(546,12,10,183*sign,23),(551,5,7,188*sign,22)])
-    for finger in range(4):
-        base = 177+finger*4
-        tip = 201+finger*4
-        front = 32-finger*6
-        lock('指尖',skin,[(sign*base,front,540,4.5),(sign*(base+12),front,545,4.1),(sign*tip,front,555+3*sin(finger),3.5),(sign*(tip+2),front,558+3*sin(finger),.2)],1)
-    lock('拇指',skin,[(sign*166,25,536,6),(sign*172,34,548,5),(sign*182,39,555,4),(sign*185,40,555,.3)],1)
+    for finger, (tip, level) in enumerate(((207,563),(213,561),(210,557),(202,552))):
+        front = 31-finger*5.7
+        spread = (1.5-finger)*1.7
+        lock('指尖',skin,[(sign*178,front,544,4.6),(sign*189,front,546,3.8),
+                         (sign*(tip-6),front+spread,level-7,3.3),(sign*tip,front+spread,level-2,2.7),
+                         (sign*(tip+1),front+spread,level,.2)],.94)
+    lock('拇指',skin,[(sign*166,25,536,6),(sign*171,32,545,5.4),(sign*178,39,552,4.2),(sign*185,40,552,3),(sign*187,40,551,.3)],1)
     lathe('腿',skin,[(592,34,37,40*sign,0),(706,32,33,40*sign,0),(748,27,29,41*sign,5),(793,29,31,43*sign,-2),(832,26,26,43*sign,-3),(887,20,21,43*sign,0),(940,19,19,43*sign,0)])
 
 
 section('05 · 泡袖与胸衣')
-lathe('公主线胸衣',pink,[(324,28,27,0,0,0),(337,71,42,0,0,0),(355,81,54,0,0,1),(390,74,56,0,0,2),(423,66,49,0,0,1),(459,71,54,0,0,1)],14,112)
+lathe('公主线胸衣',pink,[(324,28,27,0,0,0),(337,71,42,0,0,0),(355,81,54,0,0,1.5),(390,74,56,0,0,2.4),(411,69,52,0,0,3),(423,66,49,0,0,1),(459,71,54,0,0,1)],16,128)
 for sign in (-1,1):
     lathe('灯笼袖',pink,[(331,2,2,72*sign,0,0),(342,21,27,77*sign,0,1),(371,34,40,86*sign,0,3),(388,33,36,89*sign,0,4),(403,23,26,89*sign,0,2),(408,21,22,89*sign,0,0)],9,90)
-    lathe('袖口',cream,[(404,21,23,89*sign,0,1),(410,22,24,90*sign,0,2),(423,29,30,93*sign,0,4),(425,28,29,93*sign,0,4)],12,96)
+    lathe('袖口',cream,[(404,21,23,89*sign,0,1),(410,22,24,90*sign,0,2),(423,29,30,93*sign,0,4),(425,28,29,93*sign,0,4)],12,96,2.8)
     for facing in (-1,1):
         def collar(time, across):
             outer = spline(np.array([(0,52,334),(14,60,351),(34,56,358),(51,47,348),(63,31,332),(66,0,326)],float),across)
@@ -412,6 +436,8 @@ for sign in (-1,1):
         sheet('花瓣翻领',cream,20,48,collar,False,1.4)
         stroke('领缘',thread,[collar(.94,index/64) for index in range(65)],.85)
         flower((sign*30,facing*59,343),10,lining,0 if facing==1 else pi,.33)
+        for direction in (-1,1):
+            stroke('领口金绣',thread,[(sign*(30+direction*(9+8*time)),facing*(59-3*direction*time),343-6*time**2, sin(pi*time)**.6) for time in np.linspace(0,1,12)],1.5)
         for index in range(25):
             gem('领花边',cream,collar(1,index/24),(2.6,2.6,2.6))
     stroke('胸省',lining,[(sign*31,48+4*sin(time*pi),352+66*time) for time in np.linspace(0,1,30)],1.6)
@@ -426,35 +452,43 @@ bow((0,-71,438),1.05,-1,True)
 
 section('06 · 花瓣外裙与双层蕾丝')
 for tier in (0,1):
+    folds = 24 if tier == 0 else 28
+    fabric = cream if tier == 0 else ivory
     def petticoat(time, around):
-        angle = tau*around
-        pleat = cos(32*angle+.4*sin(time*6)) + .27*cos(64*angle)
-        radius = 67+(152-7*tier)*time**.78+time**3*pleat*8
-        return radius*sin(angle),radius*cos(angle)*.89,452+(247+40*tier)*time+time**4*(3*pleat-4*abs(sin(32*angle))**4)
-    sheet('绣花衬裙',cream,38,512,petticoat,True,1.3)
+        angle = tau*(around+.5*tier/folds)
+        phase = tau*folds*around
+        pleat = cos(phase+.5*sin(time*6))+.21*cos(2*phase)
+        radius = 67+(153-13*tier)*time**.78+time**3*(9*pleat+3*sin(5*angle))
+        scallop = 5*cos(phase)+2*cos(3*phase)+3*sin(5*angle+.8*tier)
+        return radius*sin(angle),radius*cos(angle)*.89,452+(242+44*tier)*time+time**5*scallop
+    sheet('绣花衬裙',fabric,38,folds*20,petticoat,True,1.3)
     for line in (.954,1):
         stroke('绣边',lining if line<1 else cream,[petticoat(line,index/640) for index in range(640)],1.4,True)
-    for index in range(32):
-        around=index/32
+    for index in range(folds):
+        around=index/folds
         point=Vector(petticoat(.91,around))
-        flower(point, 11 if not tier else 7, lining, around*tau,.4)
+        flower(point, 12 if not tier else 7, lining if not tier else cream, (around+.5*tier/folds)*tau,.4)
         if tier:
             for offset in range(7):
-                gem('蕾丝珠点',lining,petticoat(.974,around+offset/224),(1.25,)*3)
+                gem('蕾丝珠点',cream,petticoat(.974,around+offset/(7*folds)),(1.6,)*3)
         for sign in (-1,1):
             stroke('叶纹',thread,[(*petticoat(.91-.028*time,around+sign*.012*time),sin(time*pi)) for time in np.linspace(0,1,12)],2.1)
 for index in range(10):
     middle=(index+.5)*tau/10
+    length = 202+12*cos(2*middle)+7*sin(3*middle+.4)
+    def panel_angle(time, offset):
+        return middle+offset*(.316+.035*time**4)+time*.035
     def panel(time, fraction):
         offset = 2*fraction-1
-        angle = middle+offset*.316+time*.035
-        radius=68+157*time**.78+5*sin(time*pi)+4*cos(offset*pi)*sin(pi*time)+3*cos(offset*2*pi)*sin(pi*time)
-        down=450+time*211-time**4*(14*abs(offset)+27*offset**4)
+        angle = panel_angle(time, offset)
+        fold = 5*cos(offset*pi)+3*cos(offset*2*pi+.6*sin(middle))
+        radius=68+157*time**.78+(5+fold)*sin(time*pi)+time**4*(5*cos(offset*pi/2)+4*offset-15*offset**4)
+        down=450+time*length-time**4*(21*offset**2+20*offset**6+6*offset)
         return radius*sin(angle), .89*radius*cos(angle),down
     sheet('樱瓣裙片',pink,42,42,panel,False,2.2)
     def embroidery(time, fraction, lift=2):
         point=Vector(panel(time,fraction))
-        angle=middle+(fraction-.5)*.632
+        angle=panel_angle(time, 2*fraction-1)
         return point+Vector((sin(angle),cos(angle),-.48))*lift
     sheet('金色裙缘',thread,3,64,lambda time,across: embroidery(.975+.025*time,across),False,.6)
     for edge in (.008,.992):
@@ -477,15 +511,23 @@ section('07 · 玛丽珍与短袜')
 for sign in (-1,1):
     center=43*sign
     lathe('堆堆袜',cream,[(866,23,23,center,0,1),(885,24,24,center,0,.5),(900,22,23,center,0,.6),(911,26,26,center,0,.8),(922,23,24,center,0,.8),(938,25,31,center,5,.7),(964,27,47,center,15,0),(979,25,47,center,16,0)],22,110)
-    lathe('袜口荷叶边',cream,[(866,24,24,center,0,1),(872,25,25,center,0,2),(889,32,33,center,0,4),(892,31,32,center,0,4)],14,98)
-    lathe('漆皮鞋',shoe,[(949,26,40,center,8),(955,29,51,center,13),(964,32,62,center,21),(978,33,65,center,23),(987,31,62,center,22),(990,24,50,center,20)])
+    lathe('袜口荷叶边',cream,[(866,24,24,center,0,1),(872,25,25,center,0,2),(889,32,33,center,0,4),(892,31,32,center,0,4)],14,98,3.4)
+    upper = lathe('漆皮鞋',shoe,[(949,26,40,center,8),(955,29,51,center,13),(964,32,62,center,21),(978,33,65,center,23),(987,31,62,center,22),(990,24,50,center,20)])
     lathe('鞋口内衬',cream,[(916,22,24,center,0),(927,23,28,center,3),(938,25,36,center,7),(953,26,42,center,11),(966,28,53,center,17)])
-    lathe('鞋底',sole,[(984,31,62,center,22),(987,32,64,center,22),(993,31,63,center,22),(996,28,60,center,22),(996,.1,.1,center,22)])
+    outsole = lathe('鞋底',sole,[(984,31,62,center,22),(987,32,64,center,22),(993,31,63,center,22),(996,28,60,center,22),(996,.1,.1,center,22)])
+    for piece in (upper, outsole):
+        for vertex in piece.data.vertices:
+            arch = min(1,max(0,(vertex.co.y+.16)/.22))
+            vertex.co.z += .084*arch**2*(3-2*arch)*max(0,1-vertex.co.z/.235)
+    lathe('小方跟',shoe,[(973,24,20,center,-19),(980,23,20,center,-19),(993,21,18,center,-19)])
+    lathe('跟底',sole,[(992,21,18,center,-19),(996,21,18,center,-19),(996,.1,.1,center,-19)])
     def strap(time, around):
         angle=tau*around
-        return center+28*sin(angle),5+(32+9*time)*cos(angle),940+time*11-12*cos(angle)
+        instep = max(0,cos(angle))
+        depth = 29+3*time+(3+6*time)*instep
+        return center+28*sin(angle),6+depth*cos(angle),940+time*12-10*instep+5*max(0,-cos(angle))
     sheet('鞋带',shoe,6,64,strap,True,2)
-    stroke('搭扣',gold,[(center+sign*29,12+10*cos(angle),942+10*sin(angle)) for angle in np.linspace(0,tau,5)[:-1]],2.4,True)
+    stroke('搭扣',gold,[(center+sign*29,12+11*cos(angle),944+11*sin(angle)) for angle in np.linspace(0,tau,5)[:-1]],2.4,True)
 
 
 bpy.context.view_layer.update()

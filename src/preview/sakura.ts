@@ -17,20 +17,23 @@ const angles = { front: 0, side: Math.PI / 2, back: Math.PI, face: 0 };
 let view: keyof typeof angles = 'front';
 
 const clothingMaterials = new Set([
-  '樱粉绸缎', '玫瑰缎带', '花瓣里衬', '香草蕾丝', '淡金绣线',
+  '樱粉绸缎', '玫瑰缎带', '花瓣里衬', '香草蕾丝', '杏仁纱', '淡金绣线',
 ]);
 const hairMaterials = new Set(['巧克力栗', '焦糖发束', '铜棕发丝']);
 
 function tunePreviewMaterial(material: THREE.MeshStandardMaterial) {
   if (clothingMaterials.has(material.name)) {
-    material.color.offsetHSL(0, 0.025, -0.018);
-    material.roughness = Math.max(material.roughness, 0.38);
+    material.color.offsetHSL(0, 0.012, -0.012);
+    if (material.name === '樱粉绸缎') material.roughness = 0.34;
     return;
   }
   if (hairMaterials.has(material.name)) {
-    material.color.offsetHSL(0, 0, 0.012);
-    material.emissive.copy(material.color);
-    material.emissiveIntensity = 0.01;
+    material.color.offsetHSL(0, -0.028, 0.006);
+    material.roughness = Math.max(0.44, material.roughness - 0.035);
+    material.envMapIntensity = 0.78;
+  } else if (material.name === '覆盆子漆皮') {
+    material.roughness = 0.3;
+    material.envMapIntensity = 0.62;
   }
 }
 
@@ -101,17 +104,17 @@ async function preview() {
   const render = () => renderer.render(scene, camera);
   controls.addEventListener('change', render);
 
-  scene.add(new THREE.HemisphereLight(0xfff6ff, 0xffe6ec, 1.25));
-  scene.add(new THREE.AmbientLight(0xfff7f1, 0.28));
+  scene.add(new THREE.HemisphereLight(0xfff6ff, 0xffe6ec, 1.05));
+  scene.add(new THREE.AmbientLight(0xfff7f1, 0.16));
   function softbox(color: number, intensity: number, position: [number, number, number]) {
     const light = new THREE.DirectionalLight(color, intensity);
     light.position.set(...position);
     scene.add(light);
   }
-  softbox(0xfff1df, 1.82, [-3, 5, 5]);
+  softbox(0xfff1df, 2.08, [-3, 5, 5]);
   softbox(0xffedf5, 0.75, [4, 1, 4]);
-  softbox(0xffdebe, 2.1, [3, 3, -4]);
-  softbox(0xffefe9, 1.4, [-4, 1, -3]);
+  softbox(0xffdebe, 2.35, [3, 3, -4]);
+  softbox(0xffefe9, 1.65, [-4, 1, -3]);
 
   function resize() {
     const width = stage.clientWidth;
