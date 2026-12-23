@@ -2,7 +2,7 @@
 
 本文档描述主游戏的 React + Three.js 程序化版本。单品及任务以 `src/game/catalog.ts` 为准。
 
-独立开发入口 `sakura.html` 由 `src/preview/sakura.ts` 初始化，通过 `GLTFLoader` 和 `MeshoptDecoder` 加载 `assets/preview/sakura-c.glb`。它不使用主游戏的 `DollRig`、衣橱状态或存档。当前生产构建只打包主入口，Workbox 也未预缓存 GLB。迁移边界与验收步骤见[项目交接](HANDOFF.md)。
+樱花公主目前有独立的 Blender 评审样板和网页预览，均未替换主游戏角色。资源来源见第 3.4 节，迁移顺序和验收条件见[项目交接](HANDOFF.md)。
 
 ---
 
@@ -124,6 +124,13 @@
   - 点击娃娃命中 `rig.hitMeshes`（头/躯干/骨盆）触发随机庆祝动作（`wave` / `twirl` / `jump` / `dance`）并激活 `56` 个零 GC 复用彩带 `InstancedMesh`。
   - `captureSnapshot()` 在调用时显式 `renderer.render(scene, camera)` 并导出 PNG DataURL（无需常驻 `preserveDrawingBuffer: true`）。
 
+### 3.4 樱花公主：静态候选与独立预览
+
+- **Blender 评审**：[制作脚本](../scripts/blender/sakura.py) 和 [拼图脚本](../scripts/blender/review.py) 使用 `--study` 时写入 `assets/blender/p1.6/`。该目录只用于本地评审，网页不读取它。
+- **网页模型**：[sakura.html](../sakura.html) 由 [src/preview/sakura.ts](../src/preview/sakura.ts) 初始化，通过 `GLTFLoader` 和 `MeshoptDecoder` 加载 [静态 GLB](../assets/preview/sakura-c.glb)，再按材质名调整实时效果。[导出脚本](../scripts/blender/export.py) 只接受 `assets/blender/sakura-c.blend`。生成候选工程不会更新 GLB。
+- **对照原片**：切换视角时从 `/assets/blender/${view}.png` 读取 `front`、`side`、`back` 或 `face`。PNG 和 GLB 分别生成；比对材质与灯光前，需确认两者来自同一版工程。详见 [Blender 制作与导出说明](../assets/blender/README.md)。
+- **交互限制**：花束固定在模型根节点，不随手部关节运动；眨眼通过缩放场景中的椭圆遮罩模拟，斜视时可能露出虹膜。预览不使用主游戏的 `DollRig`、衣橱状态或存档，不能据此验证换装、骨骼动画或表情适配。
+
 ---
 
 ## 4. 音效与语音 (`src/utils/soundEffects.ts`)
@@ -138,8 +145,9 @@
 
 - **Manifest & Workbox (`vite.config.ts`)**：
   - `registerType: 'autoUpdate'`，`display: 'standalone'`，`theme_color: '#FFF6F0'`。
-  - 预缓存 `public/` 下 5 个图标资产及所有 `js/css/html/ico/png/svg/woff/woff2`。
-  - `workbox.maximumFileSizeToCacheInBytes` 提升至 **`5 * 1024 * 1024`**（5 MiB）以容纳 Three.js 打包产物。
+  - [Vite 配置](../vite.config.ts) 的生产构建只打包主入口 `index.html`，不包含 `sakura.html`。Workbox 包含 5 个图标，并在构建产物中匹配 `js/css/html/ico/png/svg/woff/woff2`，不预缓存 `.glb`。
+  - `workbox.maximumFileSizeToCacheInBytes` 为 **5 MiB**，是单文件上限。模型即便小于该值，也须先进入生产产物且匹配缓存规则，才能被预缓存。
+  - 开发环境也启用了 Service Worker。离线验收需使用生产构建，检查实际预缓存清单、断网重启和版本更新，不能只看开发服务器能否加载。
 - **安装引导 (`usePWAInstall.ts`, `PWAInstallButton.tsx`)**：
   - Android / Desktop Chrome/Edge 捕获 `beforeinstallprompt` 显示“放到桌面”按钮。
   - iPadOS / iOS（含 `macintosh` + `maxTouchPoints > 1` 识别）在非 `standalone` 模式下显示“放到iPad桌面”，点击弹出 Safari 两步“添加到主屏幕”图文指引。

@@ -6,12 +6,14 @@
 
 ## 美术升级进度
 
-已按 [C 版樱花公主三视图](sakura-princess-c-turnaround-02.png) 制作 [Blender 静态样板](assets/blender/README.md) 并导出 GLB。运行 `npm run dev` 后，在开发服务器上打开：
+**当前任务：评审樱花公主 C 版 P1.6 静态样板。** 先对照 [C 版原画](sakura-princess-c-turnaround-02.png) 和 [P1.6 四视图](assets/blender/p1.6/review.png)，重点看后脑分缝、双马尾卷尾和发根反光。只有腰结、发结内衬和双层蕾丝的局部光影获认可，整体造型仍待确认。评审清单和后续任务见[项目交接](docs/HANDOFF.md)。
 
-- `/?autostart=1`：主游戏，仍使用支持换装和动作的程序化角色。
-- `/sakura.html`：独立预览，可切换正面、侧面、背面和面部近景，对照 [Blender 渲染图](assets/blender/review.png)。预览不包含完整换装，也不随主游戏发布。
+截至 2026-12-23，`assets/blender/` 下的 `p1.4/`、`p1.5/`、`p1.6/` 尚未纳入 Git 跟踪。仅拉取仓库可能缺少候选工程和评审图。制作步骤见 [Blender 说明](assets/blender/README.md)。
 
-查看两者均无需安装 Blender。**当前仍在精修角色，只有腰结、发结内侧和双层蕾丝的局部光影修复获认可，并非整体美术验收。** 新会话请先读[项目交接](docs/HANDOFF.md)，再对照 C 版原画和最新四视图。
+运行 `npm run dev` 后可打开两个入口，均无需安装 Blender：
+
+- `/?autostart=1`：主游戏，使用支持换装和动作的程序化角色。
+- `/sakura.html`：开发用独立预览，展示[现有静态 GLB](assets/preview/sakura-c.glb)，可切换正面、侧面、背面、面部近景，对照 [Blender 根目录渲染图](assets/blender/review.png)。**该页尚未同步 P1.6**，不包含完整换装，也不随主游戏发布。
 
 ## 核心功能
 
@@ -61,6 +63,8 @@ npm run build
 ```
 
 > 调试快捷参数：访问 `http://localhost:3000/?autostart=1` 可跳过标题页直接进入换装主舞台。
+>
+> 生产构建只打包主游戏，Workbox 未预缓存 GLB。构建和逻辑测试通过不代表独立预览、iPad 真机或断网重启已通过验收。
 
 ---
 
@@ -69,12 +73,18 @@ npm run build
 ```text
 ├── AGENTS.md                 # 给 AI 开发者的架构约定、3D 建模坐标规范与扩展手册
 ├── docs/ARCHITECTURE.md      # 完整数据结构、衣橱全量清单、渲染管线与存储说明
+├── docs/HANDOFF.md           # 樱花公主评审清单、迁移顺序与验收条件
+├── assets/blender/           # 根目录工程与渲染图，另有本地分版候选
+├── assets/preview/           # 网页静态 GLB 与历史光影对照图
+├── scripts/blender/          # 建模、拼图与导出脚本
+├── sakura.html               # 独立预览的开发入口
 ├── vite.config.ts            # Vite 与 PWA Manifest / Workbox 配置
 ├── public/                   # PWA 图标资源
 └── src/
     ├── App.tsx               # 主状态调度、HUD、弹窗与本地持久化
     ├── components/           # 标题页、衣橱面板、心愿/收藏/相册/解锁弹窗
     ├── game/                 # 类型定义、全量图鉴目录、纯逻辑函数与单元测试
+    ├── preview/              # 独立预览的加载、材质与交互
     ├── pwa/                  # 安装检测 Hook、安装引导与离线提示组件
     ├── three/                # 3D 舞台、二次元娃娃骨架、发型/服饰建模与程序化贴图
     └── utils/                # 合成音效与中文语音朗读管理
@@ -84,5 +94,6 @@ npm run build
 
 ## 文档导航
 
+- **继续美术迁移**：先读[项目交接](docs/HANDOFF.md)，再按 [Blender 制作与导出说明](assets/blender/README.md)选择操作。
 - **想让 AI 模型继续开发或修改模型/UI**：请先阅读根目录的 [`AGENTS.md`](./AGENTS.md)。
 - **想了解所有单品 ID、星星数值、3D 坐标与存储格式**：请查阅 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)。

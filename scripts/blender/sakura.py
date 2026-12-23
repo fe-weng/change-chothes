@@ -10,6 +10,8 @@ from mathutils import Matrix, Vector
 root = Path(__file__).resolve().parents[2]
 preview = '--preview' in sys.argv
 output = root / 'assets/blender'
+if '--study' in sys.argv:
+    output = output / 'p1.6'
 if preview:
     output = root / '.wecode/runtime/cache/work/sakura'
 output.mkdir(parents=True, exist_ok=True)
@@ -69,9 +71,9 @@ def material(name, code, rough=.48, metal=0):
 
 
 skin = material('蜜桃瓷肌', 'ffceb3')
-hair = material('巧克力栗', '62352f', .49)
-light = material('焦糖发束', '794234', .46)
-fine = material('铜棕发丝', 'a66b55', .49)
+hair = material('巧克力栗', '60332f', .46)
+light = material('焦糖发束', '764038', .43)
+fine = material('铜棕发丝', '945947', .46)
 strand = material('栗色发影', '49232a', .56)
 petal_white = material('樱冠瓷白', 'fff5ec', .41)
 pink = material('樱粉绸缎', 'dc7188', .32)
@@ -83,6 +85,65 @@ gold = material('香槟金', 'ffb548', .27, .58)
 thread = material('淡金绣线', 'ffcf83', .38, .25)
 shoe = material('覆盆子漆皮', 'ba365c', .22)
 sole = material('红茶鞋底', '6d2937')
+
+roots = material('栗色绞束', '60332f', .61)
+roots.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .18
+silk = material('樱粉丝绸', 'd66480', .28)
+silk_shader = silk.node_tree.nodes['Principled BSDF']
+silk_shader.inputs['Sheen Weight'].default_value = .19
+silk_shader.inputs['Sheen Tint'].default_value = (1,.59,.48,1)
+for painted in (skin, hair, light, roots, silk):
+    tree = painted.node_tree
+    pigment = tree.nodes.new('ShaderNodeAttribute')
+    pigment.attribute_name = 'SakuraTint'
+    pigment.location = (-340,320)
+    tree.links.new(pigment.outputs['Color'],tree.nodes['Principled BSDF'].inputs['Base Color'])
+
+
+def tint_surface(data, mat, points, name, stride):
+    horizontal, depth, down = np.asarray(points).T
+    colors = np.tile(mat.diffuse_color,(len(points),1))
+    if mat == silk:
+        along = np.linspace(0,1,len(points)//stride).repeat(stride)
+        across = np.tile(np.arange(stride)/stride,len(points)//stride)
+        if name == '樱瓣裙片':
+            wave = tau*(across-.5)+.23*np.sin(5*along+horizontal*.013)
+            fold = .5+.5*np.cos(2*wave+.65*np.sin(wave))
+            shadow = .25*np.exp(-(along/.23)**2)+.24*(2*across-1)**4
+            sheen = fold**5*np.exp(-((along-.42)/.29)**2)
+        else:
+            folds = 9 if name == '灯笼袖' else 16
+            fold = .5+.5*np.cos(tau*folds*across+.4*np.sin(pi*along))
+            shadow = .23*(2*along-1)**4
+            sheen = fold**3*np.exp(-((along-.39)/.24)**2)
+        colors[:,:3] *= (1-shadow-.19*(1-fold))[:,None]
+        colors[:,:3] += sheen[:,None]*[.27,.135,.115]
+    elif mat == skin:
+        warmth = sum(np.exp(-((down-level)/width)**2) for level,width in
+                     ((321,17),(398,22),(462,22),(548,17),(705,34),(751,24),(866,25)))
+        colors[:,:3] *= 1-warmth[:,None]*[.045,.23,.24]
+        if name in ('手臂与手掌','腿'):
+            profile = horizontal.reshape(-1,stride)
+            edge = abs(profile-profile.mean(axis=1,keepdims=True))/np.maximum(np.ptp(profile,axis=1,keepdims=True)*.5,1)
+            colors[:,:3] *= 1.13-edge.reshape(-1,1)**2*[.25,.38,.36]
+            glow = np.exp(-((edge.ravel()-.2)/.42)**2-((down-805)/50)**2)
+            colors[:,:3] += glow[:,None]*[.09,.095,.085]
+    else:
+        angle = np.arctan2(horizontal,depth+10)
+        phase = tau*(np.arange(len(points))%stride)/stride
+        fiber = phase+.15*np.sin(down*.026+angle)
+        crest = np.where(down<275,119+12*np.cos(3*angle),359+14*np.sin(abs(horizontal)*.055))
+        crest += 4*np.sin(5*fiber)+2*np.sin(13*fiber)
+        gleam = np.exp(-((down-crest)/16)**2)+.65*np.exp(-((down-448)/13)**2)
+        glint = np.exp(-((down-crest)/6)**2)*(.5+.5*np.sin(9*fiber))**3
+        shade = np.exp(-((down-275)/52)**2)+.65*np.exp(-((down-418)/21)**2)
+        colors[:,:3] *= 1+gleam[:,None]*[.54,.68,.59]-shade[:,None]*[.33,.39,.26]
+        colors[:,:3] *= (1+.075*np.sin(11*fiber)+.055*np.cos(19*fiber))[:,None]
+        colors[:,:3] += glint[:,None]*[.23,.112,.062]
+        if name == '梳纹 · 中分':
+            colors[:,:3] *= (1-.58*np.exp(-(horizontal/5)**2))[:,None]
+    layer = data.color_attributes.new(name='SakuraTint',type='FLOAT_COLOR',domain='POINT')
+    layer.data.foreach_set('color',colors.astype('f').ravel())
 
 
 def mesh(name, mat, points, faces, smooth=True):
@@ -104,6 +165,8 @@ def sheet(name, mat, rows, cols, sample, loop=True, thickness=0):
             end = row*stride + (col+1)%stride
             faces.append((start, start+stride, end+stride, end))
     obj = mesh(name, mat, points, faces)
+    if mat in (skin,hair,light,roots,silk):
+        tint_surface(obj.data,mat,points,name,stride)
     if thickness:
         obj.modifiers.new('布厚', 'SOLIDIFY').thickness = thickness*.005
     return obj
@@ -269,42 +332,65 @@ def cap(time, around):
 sheet('发根', hair, 64, 160, cap)
 for sign in (-1,1):
     def curl(points, shade=hair, ratio=.56):
-        lock('卷发',shade,[(sign*pos,front,down,radius) for pos,front,down,radius in points],ratio,True)
-    for index, root_angle in enumerate((-.48,-.13,.26,.58,.99,1.42,1.76,2.16,2.46)):
+        controls = []
+        for pos,front,down,radius in points:
+            bend = max(0,(down-326)/190)
+            sway = sign*bend*sin((down-336)/39)
+            controls.append((sign*(pos+8*sway),front+6*sway,down+5*sign*bend,radius))
+        lock('卷发',shade,controls,ratio,True)
+    for index, root_angle in enumerate((-.48,-.13,.24,.65,1.08,1.37,1.84,2.25,2.54)):
         phase = 1.7*index+.6*sign
-        angle = root_angle+.038*sin(phase)
-        breadth = .233+.023*cos(phase)
+        angle = root_angle+.067*sin(phase)
+        breadth = .255+.042*cos(phase)
         def comb(time, around):
             sweep = time*1.49
-            flow = time**1.65*(2.3-1.3*time)
-            part = angle+breadth*sin(around*tau)+(.97-.22*angle)*flow
-            part += .065*sin(phase+time*3)*sin(pi*time)
-            radius = 1+.033*cos(tau*around)+.006*cos(3*tau*around+time*4+phase)
+            flow = time*(1.65-.65*time)
+            overlap = .078*exp(-((angle-1.25)/.5)**2-((time-.38)/.23)**2)
+            part = angle+(breadth+overlap)*sin(around*tau)+(1.35-.31*angle)*flow
+            part += (.1*sin(phase+time*3)+.065*sin(2*pi*time))*sin(pi*time)
+            part += .085*exp(-((angle-1.44)/.72)**2)*sin(pi*time)**2
+            radius = 1+.038*cos(tau*around)+.009*cos(3*tau*around+time*4+phase)
             radius -= (.12 if index == 0 else .043)*exp(-(time/.083)**2)
             width = 137*sin(sweep)*radius
             depth = -10-136*cos(sweep)*sin(part)*radius
             height = 178-129*cos(sweep)*cos(part)*radius
             gather = time**3
-            seam = 2.3*sin(3*part+.4)*(1-time)**3
-            return seam+sign*(width-31*gather), depth-36*gather, height+105*gather
+            seam = (1.6*sin(5*part)+1.9*sin(17*part))*(1-time)**3
+            return seam+sign*(width-31*gather-2.5*(1-time)**6), depth-36*gather, height+101*gather
         sheet('梳纹 · 中分',hair,52,40,comb)
         for offset, tint in ((-.135,strand),(-.08,fine),(.035,fine),(.105,strand)):
-            stroke('梳纹',tint,[(*comb(time,offset+.018*sin(phase+time*5)),sin(pi*time)) for time in np.linspace(0,1,55)],.44)
+            stroke('梳纹',tint,[(*comb(time,offset+.018*sin(phase+time*5)),sin(pi*time)**1.4) for time in np.linspace(0,1,53)],.32)
+    curl([(2,-102,85,1),(32,-128,119,9),(58,-133,165,11),(82,-115,215,8),(103,-84,263,.3)],hair,.48)
+    curl([(4,-132,139,1),(23,-147,175,5),(54,-142,215,7),(86,-110,247,4),(110,-72,271,.2)],hair,.5)
     curl([(99,-56,236,8),(104,-47,266,24),(109,-44,289,26),(120,-49,319,32),(139,-56,345,19)],hair,1.53)
+    for offset, width in ((-20,10),(-3,15),(19,12)):
+        lock('发根 · 绞束',roots,[
+            (sign*112,-48+offset,239+offset*.5,2),(sign*126,-45+offset,266,width*.8),
+            (sign*134,-43+offset,287,width),(sign*144,-52+offset,310,width+1),
+            (sign*163,-73+offset,333,width*.7),(sign*175,-88+offset,352+offset*.5,.2)
+        ],.52,True,(sign,0,0))
+    lock('鬓发 · 收束',hair,[(sign*52,6,69,4),(sign*98,4,97,22),(sign*129,-8,148,26),(sign*132,-29,198,21),(sign*116,-47,248,13),(sign*105,-48,284,3)],.47,True,(sign,0,0))
+    lock('鬓发 · 回弯',light,[(sign*79,41,92,2),(sign*122,23,134,10),(sign*145,-6,173,9),(sign*141,-36,213,7),(sign*117,-56,250,3),(sign*105,-55,274,.2)],.58,True,(sign,0,0))
+    lock('鬓发 · 掠影',hair,[(sign*67,-10,74,3),(sign*104,-22,100,14),(sign*128,-32,140,18),(sign*133,-40,176,14),(sign*128,-48,206,10),(sign*116,-55,246,5),(sign*104,-49,272,.2)],.52,True,(sign,0,0))
     curl([(0,45,74,4),(62,65,99,30),(103,48,151,32),(118,36,210,23),(104,14,265,14),(96,6,289,3)])
     curl([(9,78,86,4),(74,88,122,15),(120,60,172,12),(145,41,212,6),(137,37,239,2),(121,35,247,.2)],light)
     curl([(68,79,146,9),(88,69,188,14),(82,58,229,11),(77,54,251,6),(65,56,260,.3)],light)
-    curl([(104,-36,271,14),(122,-52,314,33),(156,-64,364,42),(145,-61,397,41),(119,-48,436,31),(136,-36,465,23),(171,-35,460,14),(176,-35,444,7),(164,-34,440,.3)])
+    curl([(104,-36,271,14),(122,-52,314,30),(158,-64,359,39),(150,-61,391,35),(119,-48,430,31),(128,-36,456,23),(155,-35,466,18),(181,-39,456,15),(186,-44,433,12),(168,-46,424,8),(156,-47,435,4),(163,-46,442,.2)])
     curl([(107,-25,283,10),(138,-26,331,19),(154,-19,370,23),(135,-15,403,21),(112,-12,436,14),(118,-7,460,9),(143,-6,472,.3)],light)
-    curl([(110,-78,303,11),(164,-92,347,23),(183,-86,386,19),(157,-80,422,16),(147,-76,452,14),(166,-66,480,12),(158,-48,496,8),(137,-36,496,4),(132,-35,484,.3)])
+    curl([(110,-78,303,11),(164,-92,347,23),(183,-86,382,17),(158,-80,407,17),(133,-76,425,16),(127,-66,448,10),(144,-47,462,.2)])
     curl([(120,-40,318,4),(180,-37,340,7),(211,-32,373,4),(204,-31,400,2),(183,-30,406,.3)],light)
+    curl([(127,-71,310,2),(171,-79,330,5),(207,-70,359,3),(215,-58,384,1.6),(203,-57,402,.15)],fine)
+    curl([(147,-75,388,3),(181,-74,404,7),(204,-68,428,5),(202,-63,452,3),(183,-58,468,1.8),(168,-56,465,.15)],light)
+    curl([(120,42,133,2),(145,24,153,4),(156,13,185,2.5),(148,22,204,1),(132,25,211,.15)],light)
     curl([(114,-13,304,2),(144,-7,333,6),(171,-3,369,5),(162,3,398,3),(134,4,419,.2)],light)
     curl([(145,-48,389,6),(186,-47,412,10),(204,-46,438,8),(195,-45,457,5),(172,-42,464,.2)],light)
     curl([(97,44,108,2),(137,27,157,4),(143,32,191,2),(131,43,204,.2)],light)
     curl([(86,58,182,3),(85,61,222,7),(76,63,252,5),(64,61,266,2),(53,57,263,.15)],hair)
-    curl([(105,-60,288,11),(143,-103,337,27),(162,-130,379,30),(144,-111,414,25),(126,-85,449,15),(146,-65,467,3)],hair,1.15)
-    curl([(133,-51,389,7),(157,-43,419,13),(183,-38,452,10),(184,-34,479,8),(166,-33,496,6),(146,-32,490,3),(144,-32,481,.15)],hair)
-    lock('侧卷',light,[(sign*114,-46,289,8),(sign*147,-87,330,17),(sign*178,-127,362,15),(sign*179,-112,395,16),(sign*166,-67,422,15),(sign*150,-47,450,11),(sign*158,-60,472,8),(sign*173,-90,475,6),(sign*178,-103,457,3),(sign*178,-92,449,.2)],.65,True,(sign,0,0))
+    curl([(105,-60,288,11),(128,-94,322,22),(151,-113,349,27),(156,-121,372,28),(145,-119,394,27),(120,-109,417,21),(112,-94,438,15),(125,-75,458,9),(152,-63,466,.2)],hair,1.03)
+    curl([(112,-78,303,3),(133,-115,333,8),(145,-143,359,10),(142,-146,382,9),(122,-132,405,7),(106,-113,427,4),(106,-95,445,.2)],light)
+    curl([(113,-56,410,8),(112,-75,446,16),(133,-91,463,17),(168,-86,478,14),(175,-61,498,11),(157,-39,513,8),(130,-38,509,6),(125,-48,493,3),(137,-56,488,.15)],hair,1.12)
+    curl([(124,-75,451,4),(163,-94,471,8),(181,-84,491,5),(176,-69,506,3),(162,-56,513,.2)],light)
+    lock('侧卷',light,[(sign*114,-46,289,8),(sign*147,-87,330,17),(sign*178,-127,362,15),(sign*179,-112,395,16),(sign*185,-69,419,11),(sign*192,-47,445,8),(sign*177,-62,463,7),(sign*150,-93,465,6),(sign*133,-110,449,3),(sign*125,-96,439,.2)],.65,True,(sign,0,0))
     for index in range(3):
         shift = index*24
         lock('鬓发 · 侧梳',hair if index!=1 else light,[(sign*54,74-shift,79,3),(sign*104,60-shift,119,19),(sign*128,33-shift,166,22),(sign*128,3-shift,211,17),(sign*119,-23-shift*.5,252,12),(sign*107,-45,283,.5)],.43,True,(sign,0,0))
@@ -423,9 +509,9 @@ for sign in (-1,1):
 
 
 section('05 · 泡袖与胸衣')
-lathe('公主线胸衣',pink,[(324,28,27,0,0,0),(337,71,42,0,0,0),(355,81,54,0,0,1.5),(390,74,56,0,0,2.4),(411,69,52,0,0,3),(423,66,49,0,0,1),(459,71,54,0,0,1)],16,128)
+lathe('公主线胸衣',silk,[(324,28,27,0,0,0),(337,71,42,0,0,0),(355,81,54,0,0,1.5),(390,74,56,0,0,2.4),(411,69,52,0,0,3),(423,66,49,0,0,1),(459,71,54,0,0,1)],16,128)
 for sign in (-1,1):
-    lathe('灯笼袖',pink,[(331,2,2,72*sign,0,0),(342,21,27,77*sign,0,1),(371,34,40,86*sign,0,3),(388,33,36,89*sign,0,4),(403,23,26,89*sign,0,2),(408,21,22,89*sign,0,0)],9,90)
+    lathe('灯笼袖',silk,[(331,2,2,72*sign,0,0),(342,21,27,77*sign,0,1),(371,34,40,86*sign,0,3),(388,33,36,89*sign,0,4),(403,23,26,89*sign,0,2),(408,21,22,89*sign,0,0)],9,90)
     lathe('袖口',cream,[(404,21,23,89*sign,0,1),(410,22,24,90*sign,0,2),(423,29,30,93*sign,0,4),(425,28,29,93*sign,0,4)],12,96,2.8)
     for facing in (-1,1):
         def collar(time, across):
@@ -485,7 +571,7 @@ for index in range(10):
         radius=68+157*time**.78+(5+fold)*sin(time*pi)+time**4*(5*cos(offset*pi/2)+4*offset-15*offset**4)
         down=450+time*length-time**4*(21*offset**2+20*offset**6+6*offset)
         return radius*sin(angle), .89*radius*cos(angle),down
-    sheet('樱瓣裙片',pink,42,42,panel,False,2.2)
+    sheet('樱瓣裙片',silk,42,42,panel,False,2.2)
     def embroidery(time, fraction, lift=2):
         point=Vector(panel(time,fraction))
         angle=panel_angle(time, 2*fraction-1)
@@ -541,10 +627,18 @@ section('09 · 摄影棚')
 for name, location, power, width, tint in [
     ('主光',(-520,750,-230),480,4,(1,.91,.82)),('柔光',(470,600,300),235,4,(1,.86,.91)),
     ('轮廓',(470,-350,-80),400,2,(1,.76,.52)),('发光',(-500,-310,195),350,2,(1,.78,.66)),
-    ('裙下补光',(0,490,950),86,3,(1,.91,.85)),('背面柔光',(0,-620,680),120,4,(1,.94,.87))]:
+    ('裙下补光',(0,490,950),86,3,(1,.91,.85)),('背面柔光',(0,-620,680),120,4,(1,.94,.87)),
+    ('发缘暖光',(-395,-75,60),42,.85,(1,.77,.56)),
+    ('发梢逆光',(475,-180,35),18,1.15,(1,.82,.68))]:
     lamp = place(name,bpy.data.lights.new(name,'AREA'))
     lamp.location = space(location)
-    lamp.rotation_euler = (space((0,0,440))-lamp.location).to_track_quat('-Z','Y').to_euler()
+    target = 185 if name in ('发缘暖光','发梢逆光') else 440
+    lamp.rotation_euler = (space((0,0,target))-lamp.location).to_track_quat('-Z','Y').to_euler()
+    if name=='发缘暖光':
+        lamp.data.spread = 1.1
+    if name=='发梢逆光':
+        lamp.data.spread = 1.45
+        lamp.light_linking.receiver_collection = bpy.data.collections['02 · 发型 | 分缝与卷束']
     lamp.data.energy = power
     lamp.data.size = width
     lamp.data.color = tint
@@ -556,6 +650,14 @@ for name, angle in [('front',0),('side',pi/2),('back',pi),('face',0)]:
     camera.location = space((1900*sin(angle),1900*cos(angle),180 if name=='face' else 502))
     camera.rotation_euler = (pi/2,0,angle)
     views[name] = camera
+if preview or '--study' in sys.argv:
+    for name, depth, angle in [('rear-quarter',-1344,3*pi/4),('front-quarter',1344,pi/4)]:
+        camera = place(name,bpy.data.cameras.new(name))
+        camera.data.type = 'ORTHO'
+        camera.data.ortho_scale = 2.95
+        camera.location = space((1344,depth,265))
+        camera.rotation_euler = (pi/2,0,angle)
+        views[name] = camera
 scene.camera = views['front']
 for screen in bpy.data.screens:
     for area in screen.areas:
@@ -570,7 +672,7 @@ for name, camera in views.items():
     if '--portrait' in sys.argv and name!='face':
         continue
     scene.camera = camera
-    if name=='face':
+    if name in ('face','rear-quarter','front-quarter'):
         scene.render.resolution_x = scene.render.resolution_y = 1500
     scene.render.filepath = str(output/f'{name}.png')
     bpy.ops.render.render(write_still=True)
