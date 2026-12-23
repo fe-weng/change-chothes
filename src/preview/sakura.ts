@@ -3,8 +3,33 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import modelUrl from '../../assets/preview/sakura-c.glb?url';
+import legacyModelUrl from '../../assets/preview/sakura-c.glb?url';
+import p113ModelUrl from '../../assets/preview/p1.13/sakura-c.glb?url';
 
+const previewSets = {
+  'p1.13': {
+    id: 'p1.13',
+    modelUrl: p113ModelUrl,
+    imageRoot: '/assets/blender/p1.13',
+    bakedTint: true,
+  },
+  legacy: {
+    id: 'legacy',
+    modelUrl: legacyModelUrl,
+    imageRoot: '/assets/blender',
+    bakedTint: false,
+  },
+} as const;
+
+type PreviewSetId = keyof typeof previewSets;
+
+function currentPreviewSet() {
+  const requested = new URLSearchParams(location.search).get('asset');
+  if (requested === 'legacy') return previewSets.legacy;
+  return previewSets['p1.13'];
+}
+
+const previewSet = currentPreviewSet();
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const output = document.querySelector('output')!;
 const reference = document.querySelector<HTMLElement>('#reference')!;
@@ -13,22 +38,31 @@ const compare = document.querySelector<HTMLButtonElement>('#compare')!;
 const accessoryButton = document.querySelector<HTMLButtonElement>('#accessory')!;
 const blinkButton = document.querySelector<HTMLButtonElement>('#blink')!;
 const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');
+const assets = document.querySelectorAll<HTMLButtonElement>('[data-asset]');
 const angles = { front: 0, side: Math.PI / 2, back: Math.PI, face: 0 };
 let view: keyof typeof angles = 'front';
 
 const clothingMaterials = new Set([
-  '樱粉绸缎', '玫瑰缎带', '花瓣里衬', '香草蕾丝', '杏仁纱', '淡金绣线',
+  '樱粉绸缎', '樱粉丝绸', '玫瑰缎带', '花瓣里衬', '香草蕾丝', '杏仁纱', '淡金绣线',
 ]);
-const hairMaterials = new Set(['巧克力栗', '焦糖发束', '铜棕发丝']);
+const hairMaterials = new Set(['巧克力栗', '焦糖发束', '铜棕发丝', '栗色卷尾', '栗色绞束']);
+const bakedTintMaterials = new Set([
+  '蜜桃瓷肌', '巧克力栗', '焦糖发束', '栗色绞束', '栗色卷尾', '樱冠瓷白', '樱粉丝绸', '樱粉绸缎',
+]);
+
+function materialsOf(object: THREE.Mesh) {
+  return (Array.isArray(object.material) ? object.material : [object.material]) as THREE.MeshStandardMaterial[];
+}
 
 function tunePreviewMaterial(material: THREE.MeshStandardMaterial) {
+  const baked = previewSet.bakedTint && bakedTintMaterials.has(material.name);
   if (clothingMaterials.has(material.name)) {
-    material.color.offsetHSL(0, 0.012, -0.012);
-    if (material.name === '樱粉绸缎') material.roughness = 0.34;
+    if (!baked) material.color.offsetHSL(0, 0.012, -0.012);
+    if (material.name === '樱粉绸缎' || material.name === '樱粉丝绸') material.roughness = 0.34;
     return;
   }
   if (hairMaterials.has(material.name)) {
-    material.color.offsetHSL(0, -0.028, 0.006);
+    if (!baked) material.color.offsetHSL(0, -0.028, 0.006);
     material.roughness = Math.max(0.44, material.roughness - 0.035);
     material.envMapIntensity = 0.78;
   } else if (material.name === '覆盆子漆皮') {
@@ -186,7 +220,7 @@ async function preview() {
     button.onclick = () => {
       view = button.dataset.view as keyof typeof angles;
       views.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      image.src = `/assets/blender/${view}.png`;
+      image.src = `${previewSet.imageRoot}/${view}.png`;
       image.alt = `Blender ${button.textContent}渲染`;
       reset();
     };
@@ -199,17 +233,20 @@ async function preview() {
   observer.observe(stage);
   reset();
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const model = await loader.loadAsync(modelUrl);
+  const loadStarted = performance.now();
+  const model = await loader.loadAsync(previewSet.modelUrl);
+  const loadMs = performance.now() - loadStarted;
   const accessoryMount = createFlowerAccessory();
   let skin: THREE.Mesh | undefined;
   let blink: THREE.IUniform<number> | undefined;
   model.scene.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;
-    const material = object.material as THREE.MeshStandardMaterial;
-    tunePreviewMaterial(material);
-    if (material.name === '手绘 · 莓果眼与腮红' && material.map) blink = setupBlink(material);
-    if (material.name === '蜜桃瓷肌') skin = object;
-    if (material.metalness > 0.4) material.envMapIntensity = 1.5;
+    for (const material of materialsOf(object)) {
+      tunePreviewMaterial(material);
+      if (material.name === '手绘 · 莓果眼与腮红' && material.map) blink = setupBlink(material);
+      if (material.name === '蜜桃瓷肌') skin = object;
+      if (material.metalness > 0.4) material.envMapIntensity = 1.5;
+    }
   });
   skin?.add(accessoryMount);
   scene.add(model.scene);
@@ -237,7 +274,30 @@ async function preview() {
   };
   render();
   output.hidden = true;
+  const info = renderer.info.render;
+  console.info('[sakura-preview]', {
+    asset: previewSet.id,
+    model: previewSet.modelUrl,
+    images: previewSet.imageRoot,
+    loadMs: Math.round(loadMs),
+    calls: info.calls,
+    triangles: info.triangles,
+    geometries: renderer.info.memory.geometries,
+    textures: renderer.info.memory.textures,
+  });
 }
+
+assets.forEach(button => {
+  const id = button.dataset.asset as PreviewSetId;
+  button.setAttribute('aria-pressed', String(id === previewSet.id));
+  button.onclick = () => {
+    const next = new URL(location.href);
+    if (id === 'p1.13') next.searchParams.delete('asset');
+    else next.searchParams.set('asset', id);
+    location.assign(next.toString());
+  };
+});
+image.src = `${previewSet.imageRoot}/front.png`;
 
 preview().catch(error => {
   output.textContent = '模型加载失败，请检查浏览器的 WebGL 支持或刷新重试。';

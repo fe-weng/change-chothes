@@ -22,11 +22,16 @@
     </style>
   </head>
   <body>
-    <header><h1>樱花公主 · C</h1><button id="accessory" aria-pressed="false" disabled>试戴花束</button><button id="blink" disabled>眨眼</button><button id="compare" aria-pressed="true">对照原片</button></header>
+    <header><h1>樱花公主 · C</h1><button data-asset="p1.13" aria-pressed="true">P1.13</button><button data-asset="legacy" aria-pressed="false">旧版回退</button><button id="accessory" aria-pressed="false" disabled>试戴花束</button><button id="blink" disabled>眨眼</button><button id="compare" aria-pressed="true">对照原片</button></header>
     <main>
       <section id="stage"><canvas aria-label="拖动旋转，双指或滚轮缩放"></canvas><span>Three.js · 实时</span><output>正在打开模型…</output></section>
-      <section id="reference"><img alt="Blender 正面渲染" src="/assets/blender/front.png" /><span>Blender · 原片</span></section>
+      <section id="reference"><img alt="Blender 正面渲染" src="/assets/blender/p1.13/front.png" /><span>Blender · 原片</span></section>
     </main>
+    <script>
+      if (new URLSearchParams(location.search).get('asset') === 'legacy') {
+        document.querySelector('#reference img').src = '/assets/blender/front.png';
+      }
+    </script>
     <nav aria-label="切换视角">
       <button data-view="front" aria-pressed="true">正面</button><button data-view="side">侧面</button>
       <button data-view="back">背面</button><button data-view="face">特写</button>

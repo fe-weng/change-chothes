@@ -6,14 +6,14 @@
 
 ## 美术升级进度
 
-**当前任务：评审樱花公主 C 版 P1.13 静态样板。** 先看[卷发光影近景](assets/blender/p1.13/curl-lighting.png)（左 P1.12、右 P1.13），再看[原画与两版马尾对照](assets/blender/p1.13/ponytail-comparison.png)和 [P1.13 四视图](assets/blender/p1.13/review.png)。P1.9 后脑的发流方向已获认可，整体造型仍待确认。评审清单和后续任务见[项目交接](docs/HANDOFF.md)。
+**当前任务：验收樱花公主 C 版 P2 网页对照。** `/sakura.html` 默认展示 P1.13 同版 GLB 与原片，可用「旧版回退」对照旧预览。P1.13 仍是技术验证基线，整体造型未定稿。评审清单和后续任务见[项目交接](docs/HANDOFF.md)。
 
-P1.12 已纳入 Git 跟踪，P1.13 为本地候选。制作步骤见 [Blender 说明](assets/blender/README.md)。
+P1.13 工程与渲染图已提交。制作步骤见 [Blender 说明](assets/blender/README.md)。
 
 运行 `npm run dev` 后可打开两个入口，均无需安装 Blender：
 
 - `/?autostart=1`：主游戏，使用支持换装和动作的程序化角色。
-- `/sakura.html`：开发用独立预览，展示[现有静态 GLB](assets/preview/sakura-c.glb)，可切换正面、侧面、背面、面部近景，对照 [Blender 根目录渲染图](assets/blender/review.png)。**该页尚未同步 P1.13**，不包含完整换装，也不随主游戏发布。
+- `/sakura.html`：开发用独立预览，默认同版对照 [P1.13 GLB](assets/preview/p1.13/sakura-c.glb) 与 [P1.13 原片](assets/blender/p1.13/front.png)；`/sakura.html?asset=legacy` 回退到[旧静态 GLB](assets/preview/sakura-c.glb) 和根目录渲染图。该页不包含完整换装，也不随主游戏发布。
 
 ## 核心功能
 
