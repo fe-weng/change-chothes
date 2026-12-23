@@ -129,7 +129,7 @@
 - **Blender 评审**：[制作脚本](../scripts/blender/sakura.py) 和 [拼图脚本](../scripts/blender/review.py) 使用 `--study` 时写入 `assets/blender/p1.13/`，与 P1.12 同角度对照。该目录只用于本地评审，网页不读取它。
 - **网页模型**：[sakura.html](../sakura.html) 由 [src/preview/sakura.ts](../src/preview/sakura.ts) 初始化，通过 `GLTFLoader` 和 `MeshoptDecoder` 加载 [静态 GLB](../assets/preview/sakura-c.glb)，再按材质名调整实时效果。[导出脚本](../scripts/blender/export.py) 只接受 `assets/blender/sakura-c.blend`。生成候选工程不会更新 GLB。
 - **对照原片**：切换视角时从 `/assets/blender/${view}.png` 读取 `front`、`side`、`back` 或 `face`。PNG 和 GLB 分别生成；比对材质与灯光前，需确认两者来自同一版工程。详见 [Blender 制作与导出说明](../assets/blender/README.md)。
-- **交互限制**：花束固定在模型根节点，不随手部关节运动；眨眼通过缩放场景中的椭圆遮罩模拟，斜视时可能露出虹膜。预览不使用主游戏的 `DollRig`、衣橱状态或存档，不能据此验证换装、骨骼动画或表情适配。
+- **预览交互**：花束以花茎握点挂在当前静态皮肤网格的掌心位置；眨眼在脸部材质内按原贴图 UV 绘制眼睑和睫毛。两者只作用于实时模型，原片不动。预览不使用主游戏的 `DollRig`、衣橱状态或存档；更换模型时需复核手掌坐标、材质名和脸部 UV，绑定后需改用手骨挂点。
 
 ---
 

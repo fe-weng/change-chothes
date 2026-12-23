@@ -40,15 +40,22 @@ function tunePreviewMaterial(material: THREE.MeshStandardMaterial) {
 function createFlowerAccessory() {
   const mount = new THREE.Group();
   mount.name = 'sakuraAccessoryMount';
-  mount.position.set(0.72, 1.16, 0.18);
-  mount.rotation.set(0.12, -0.2, -0.28);
+  // Palm center in the static GLB's skin mesh, not the flower head's origin.
+  mount.position.set(0.372, 0.898, 0.052);
+  mount.rotation.set(0.46, -0.24, -0.76);
 
   const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.012, 0.018, 0.27, 12),
+    new THREE.CylinderGeometry(0.009, 0.011, 0.23, 12),
     new THREE.MeshStandardMaterial({ color: 0x78a86e, roughness: 0.7 }),
   );
-  stem.position.y = -0.1;
+  // Stop 0.02 below the grip; the skirt starts about 0.037 below it.
+  stem.position.y = 0.095;
   mount.add(stem);
+  const flower = new THREE.Group();
+  flower.position.y = 0.21;
+  flower.rotation.x = -0.5;
+  flower.scale.setScalar(0.8);
+  mount.add(flower);
   for (let index = 0; index < 5; index += 1) {
     const petal = new THREE.Mesh(
       new THREE.SphereGeometry(0.075, 16, 10),
@@ -57,28 +64,61 @@ function createFlowerAccessory() {
     const angle = index * Math.PI * 2 / 5;
     petal.position.set(Math.cos(angle) * 0.075, Math.sin(angle) * 0.075, 0);
     petal.scale.set(1, 0.76, 0.38);
-    mount.add(petal);
+    flower.add(petal);
   }
   const center = new THREE.Mesh(
     new THREE.SphereGeometry(0.035, 12, 8),
     new THREE.MeshStandardMaterial({ color: 0xffc45e, roughness: 0.35, metalness: 0.15 }),
   );
-  mount.add(center);
+  flower.add(center);
   mount.visible = false;
   return mount;
 }
 
-function createBlinkLids() {
-  const material = new THREE.MeshBasicMaterial({ color: 0xffceb3, side: THREE.DoubleSide, depthTest: false });
-  return [-1, 1].map(sign => {
-    const lid = new THREE.Mesh(new THREE.CircleGeometry(1, 32), material.clone());
-    lid.name = `sakuraBlinkLid${sign < 0 ? 'Left' : 'Right'}`;
-    lid.position.set(sign * 0.164, 1.55, 0.185);
-    lid.scale.set(0.078, 0.115, 1);
-    lid.renderOrder = 10;
-    lid.visible = false;
-    return lid;
-  });
+function setupBlink(face: THREE.MeshStandardMaterial) {
+  const blink = { value: 0 };
+  // Use the same 224 x 240 face UV layout as paint() in scripts/blender/sakura.py.
+  // Change only the albedo: lighting, depth and hair occlusion stay on the face.
+  face.onBeforeCompile = shader => {
+    shader.uniforms.sakuraBlink = blink;
+    shader.fragmentShader = `uniform float sakuraBlink;\n${shader.fragmentShader}`.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      if (sakuraBlink > 0.0) {
+        float x = abs(vMapUv.x * 224.0 - 112.0);
+        float y = vMapUv.y * 240.0;
+        float aa = max(0.35, fwidth(y)*0.55);
+        if (x > 15.0 && x < 80.0 && y > 121.0 && y < 179.0) {
+          // Sample the base mip so iris and blush dots cannot bleed into the lid at a distance.
+          vec3 topSkin = textureLod(map, vec2(vMapUv.x, 121.0 / 240.0), 0.0).rgb;
+          vec3 bottomSkin = textureLod(map, vec2(vMapUv.x, 176.75 / 240.0), 0.0).rgb;
+          vec3 skin = mix(topSkin, bottomSkin, smoothstep(121.0, 178.0, y));
+          float u = (x - 44.0) / 22.0;
+          float arch = sqrt(max(0.0, 1.0 - u*u));
+          float mid = 156.0 - 3.0*u;
+          float shut = mid + 6.0 - 6.0*u*u;
+          float upper = mix(mid - 22.0*arch, shut, sakuraBlink);
+          float lower = mix(mid + 19.0*arch, shut, sakuraBlink);
+          float opening = min(min(y-upper, lower-y), 22.0-abs(x-44.0));
+          float eye = smoothstep(-aa, aa, opening) * (1.0-smoothstep(0.92, 1.0, sakuraBlink));
+          float edge = min(min(x-15.0, 80.0-x), min(y-121.0, 179.0-y));
+          float mask = smoothstep(0.0, 3.0, edge) * smoothstep(0.0, 0.14, sakuraBlink);
+          vec3 lid = mix(skin, diffuseColor.rgb, eye);
+          float lash = min(0.65 + 1.35*arch - abs(y-upper), 22.0-abs(x-44.0));
+          for (int i = 0; i < 3; i++) {
+            float start = 0.56 + float(i)*0.18;
+            float t = clamp((u-start)/0.34, 0.0, 1.0);
+            float base = 156.0-3.0*start + mix(-22.0*sqrt(1.0-start*start), 6.0-6.0*start*start, sakuraBlink);
+            float flick = 1.35*(1.0-t) - abs(y-base+7.0*t*t);
+            lash = max(lash, min(flick, 22.0*min(u-start, start+0.34-u)));
+          }
+          lid = mix(lid, vec3(0.056, 0.010, 0.019), smoothstep(-aa, aa, lash));
+          diffuseColor.rgb = mix(diffuseColor.rgb, lid, mask);
+        }
+      }`,
+    );
+  };
+  return blink;
 }
 
 async function preview() {
@@ -160,39 +200,41 @@ async function preview() {
   reset();
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const model = await loader.loadAsync(modelUrl);
+  const accessoryMount = createFlowerAccessory();
+  let skin: THREE.Mesh | undefined;
+  let blink: THREE.IUniform<number> | undefined;
   model.scene.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;
     const material = object.material as THREE.MeshStandardMaterial;
     tunePreviewMaterial(material);
+    if (material.name === '手绘 · 莓果眼与腮红' && material.map) blink = setupBlink(material);
+    if (material.name === '蜜桃瓷肌') skin = object;
     if (material.metalness > 0.4) material.envMapIntensity = 1.5;
   });
-  const accessoryMount = createFlowerAccessory();
-  model.scene.add(accessoryMount);
-  const blinkLids = createBlinkLids();
-  blinkLids.forEach(lid => scene.add(lid));
+  skin?.add(accessoryMount);
   scene.add(model.scene);
+  accessoryButton.disabled = !accessoryMount.parent;
   accessoryButton.onclick = () => {
     accessoryMount.visible = !accessoryMount.visible;
     accessoryButton.setAttribute('aria-pressed', String(accessoryMount.visible));
-  };
-  let blinkStartedAt = -Infinity;
-  blinkButton.onclick = () => {
-    blinkStartedAt = performance.now();
-    blinkLids.forEach(lid => { lid.visible = true; });
-  };
-  const animate = (now: number) => {
-    const elapsed = now - blinkStartedAt;
-    if (elapsed < 520) {
-      const progress = elapsed / 520;
-      const close = Math.sin(Math.min(progress, 1) * Math.PI);
-      blinkLids.forEach(lid => { lid.scale.y = 0.115 * (1 - close * 0.96); });
-    } else {
-      blinkLids.forEach(lid => { lid.visible = false; lid.scale.y = 0.115; });
-    }
     render();
-    requestAnimationFrame(animate);
   };
-  requestAnimationFrame(animate);
+  blinkButton.disabled = !blink;
+  let blinkFrame = 0;
+  blinkButton.onclick = () => {
+    if (!blink) return;
+    const amount = blink;
+    cancelAnimationFrame(blinkFrame);
+    const start = performance.now();
+    const animate = (now: number) => {
+      const elapsed = now - start;
+      amount.value = THREE.MathUtils.smoothstep(elapsed, 0, 145)
+        - THREE.MathUtils.smoothstep(elapsed, 275, 480);
+      render();
+      if (elapsed < 480) blinkFrame = requestAnimationFrame(animate);
+    };
+    blinkFrame = requestAnimationFrame(animate);
+  };
   render();
   output.hidden = true;
 }
