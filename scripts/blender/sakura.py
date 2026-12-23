@@ -12,7 +12,7 @@ root = Path(__file__).resolve().parents[2]
 preview = '--preview' in sys.argv
 output = root / 'assets/blender'
 if '--study' in sys.argv:
-    output = output / 'p1.12'
+    output = output / 'p1.13'
 if preview:
     output = root / '.wecode/runtime/cache/work/sakura'
 output.mkdir(parents=True, exist_ok=True)
@@ -89,11 +89,14 @@ sole = material('红茶鞋底', '6d2937')
 
 roots = material('栗色绞束', '60332f', .61)
 roots.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .18
+curl_satin = material('栗色卷尾', '693a35', .55)
+curl_satin.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .27
 silk = material('樱粉丝绸', 'd66480', .28)
 silk_shader = silk.node_tree.nodes['Principled BSDF']
 silk_shader.inputs['Sheen Weight'].default_value = .19
 silk_shader.inputs['Sheen Tint'].default_value = (1,.59,.48,1)
-for painted in (skin, hair, light, roots, silk, pink, petal_white):
+painted_materials = (skin, hair, light, roots, silk, pink, petal_white, curl_satin)
+for painted in painted_materials:
     tree = painted.node_tree
     pigment = tree.nodes.new('ShaderNodeAttribute')
     pigment.attribute_name = 'SakuraTint'
@@ -101,10 +104,38 @@ for painted in (skin, hair, light, roots, silk, pink, petal_white):
     tree.links.new(pigment.outputs['Color'],tree.nodes['Principled BSDF'].inputs['Base Color'])
 
 
+def tint_ponytail(rgb, rings):
+    # Each ring follows the lock. Keep the fine grain continuous around the seam.
+    centers = rings.mean(axis=1)
+    length = np.linalg.norm(np.diff(centers,axis=0),axis=1)
+    arc = np.r_[0,length.cumsum()][:,None]
+    stride = rings.shape[1]
+    phase = tau*np.arange(stride)/stride
+    fiber = phase+.09*np.sin(arc/48+phase)+.035*np.cos(arc/23-2*phase)
+    grain = .18*np.sin(9*fiber)+.12*np.cos(17*fiber+.6)+.085*np.sin(23*fiber)
+    x, depth, down = np.moveaxis(rings,2,0)
+    outer = np.clip((abs(x)-154)/62,0,1)
+    # Warm broken crescents at the outer turns; cooler reflected color underneath.
+    crest = down+7*np.sin(3*fiber)+3*np.cos(9*fiber)+.13*(depth+90)
+    gleam = np.exp(-((crest-354)/19)**2)+.82*np.exp(-((crest-436)/15)**2)
+    tips = np.clip((down-426)/85,0,1)
+    shadow = np.exp(-((down-294)/37)**2)+.61*np.exp(-((down-403)/21)**2)
+    threads = (.5+.5*np.cos(8*fiber+.7*np.sin(5*fiber)))**6
+    sheen = gleam*(.15+.85*outer)*(.22+threads)
+    rgb *= (1.07+grain-.32*shadow)[...,None]
+    rgb += sheen[...,None]*[.32,.195,.14]
+    rgb += tips[...,None]*[.061,.044,.057]
+    rgb += (outer**3*(.15+threads))[...,None]*[.35,.19,.118]
+    rgb += (threads*(.5+.5*np.sin(arc/31+4*phase))**2)[...,None]*[.095,.052,.034]
+
+
 def tint_surface(data, mat, points, name, stride):
-    horizontal, depth, down = np.asarray(points).T
+    points = np.asarray(points)
+    horizontal, depth, down = points.T
     colors = np.tile(mat.diffuse_color,(len(points),1))
-    if mat == petal_white:
+    if data.materials[0] == curl_satin:
+        tint_ponytail(colors[:,:3].reshape(-1,stride,3),points.reshape(-1,stride,3))
+    elif mat == petal_white:
         radius = np.linspace(0,1,len(points)//stride).repeat(stride)
         edge = np.sin(tau*(np.arange(len(points))%stride)/stride)**2
         colors[:,:3] *= 1-(1-radius[:,None])**2*[.09,.60,.58]
@@ -197,8 +228,10 @@ def sheet(name, mat, rows, cols, sample, loop=True, thickness=0):
             start = row*stride + col
             end = row*stride + (col+1)%stride
             faces.append((start, start+stride, end+stride, end))
-    obj = mesh(name, mat, points, faces)
-    if mat in (skin,hair,light,roots,silk,pink,petal_white):
+    # Retain each lock's original palette in SakuraTint under one softer shader.
+    surface_mat = curl_satin if name == '卷发 · 马尾' else mat
+    obj = mesh(name, surface_mat, points, faces)
+    if surface_mat in painted_materials:
         tint_surface(obj.data,mat,points,name,stride)
     if thickness:
         obj.modifiers.new('布厚', 'SOLIDIFY').thickness = thickness*.005

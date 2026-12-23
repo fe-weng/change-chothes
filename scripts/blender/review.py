@@ -8,7 +8,7 @@ import numpy as np
 root = Path(__file__).resolve().parents[2]
 folder = root / 'assets/blender'
 if '--study' in sys.argv:
-    folder = folder / 'p1.12'
+    folder = folder / 'p1.13'
 
 
 def read_render(view, width, height, source=folder):
@@ -32,7 +32,7 @@ views = [read_render(view,800,1200)[:,90:-90] for view in ('front','side','back'
 views.append(read_render('face',1200,1200))
 save_board('review.png', np.concatenate(views, axis=1))
 
-previous = folder.parent / 'p1.11'
+previous = folder.parent / 'p1.12'
 if '--study' in sys.argv and previous.is_dir():
     # Match the crown-to-nape scale of C's rightmost view. Blender rows start at the bottom.
     reference = read_render('sakura-princess-c-turnaround-02',2304,1536,root)
@@ -59,6 +59,14 @@ if '--study' in sys.argv and previous.is_dir():
             crops.append(read_render(view,992,1488,source)[-838:-378,model_x:model_x+388])
         rows.append(np.concatenate(crops,axis=1))
     save_board('ponytail-comparison.png',np.concatenate(rows,axis=0))
+
+    # Native resolution: keep fine streaks visible without thumbnail resampling.
+    rows = []
+    for view in ('rear-quarter','front-quarter'):
+        crops = [read_render(view,1500,1500,source)[-1490:-760,945:1485]
+                 for source in (previous,folder)]
+        rows.append(np.concatenate(crops,axis=1))
+    save_board('curl-lighting.png',np.concatenate(rows,axis=0))
 
     rows = []
     for source in (folder,previous):

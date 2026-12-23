@@ -1,6 +1,6 @@
 # 樱花公主 C · Blender 静态样板
 
-**评审 P1.12**：查看[发结与双马尾对照](p1.12/ponytail-comparison.png)、[候选四视图](p1.12/review.png)或打开[候选工程](p1.12/sakura-c.blend)。**核对现有网页**：查看[根目录四视图](review.png)和[根目录工程](sakura-c.blend)。两套文件不会自动同步。当前评审结论和迁移条件见[项目交接](../../docs/HANDOFF.md)。
+**评审 P1.13**：查看[卷发光影近景](p1.13/curl-lighting.png)、[候选四视图](p1.13/review.png)或打开[候选工程](p1.13/sakura-c.blend)。**核对现有网页**：查看[根目录四视图](review.png)和[根目录工程](sakura-c.blend)。两套文件不会自动同步。当前评审结论和迁移条件见[项目交接](../../docs/HANDOFF.md)。
 
 用 Blender 5.3.1 打开对应工程，默认相机为正面。切到渲染视图或按 F12 查看材质与灯光。面部彩绘已打包，眼睛和嘴是贴图，不是独立表情控制器。身体、头发、花冠、服装和鞋袜分集合编辑。现有网页 GLB 是静态预览，尚未绑定骨骼或完成游戏拓扑优化。
 
@@ -17,7 +17,7 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 
 输出到 `.wecode/runtime/cache/work/sakura/`，包含正、侧、背、面部、斜前和斜后六张 PNG，不保存 `.blend`。只看脸可用 `-- --preview --portrait`。`--preview` 会覆盖 `--study` 的目录选择；[拼图脚本](../../scripts/blender/review.py) 不读取缓存。
 
-## 生成 P1.12 候选与评审图
+## 生成 P1.13 候选与评审图
 
 **以下重建操作会覆盖目标目录的同名工程和图片。** [建模脚本](../../scripts/blender/sakura.py) 从零生成工程，不会保留手工修改。先另存需保留的版本，再按顺序运行，两条命令都要带 `-- --study`：
 
@@ -26,10 +26,11 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 "$BLENDER" -b --factory-startup --python-exit-code 1 -P scripts/blender/review.py -- --study
 ```
 
-1. 第一步写入 `assets/blender/p1.12/`：`sakura-c.blend`、`front.png`、`side.png`、`back.png`、`face.png`、`front-quarter.png` 和 `rear-quarter.png`。
-2. 第二步拼出 `review.png`。若 `p1.11/` 存在，还会读取其中的正、侧、背、斜后原图和项目根目录的 `sakura-princess-c-turnaround-02.png`。目录不存在时跳过对比图；目录存在但原图不全时会读取失败。
-   - [发结与双马尾](p1.12/ponytail-comparison.png)（从上到下为正、侧、背）、[饰品局部](p1.12/accessories-comparison.png)和[后脑](p1.12/back-comparison.png)：左原画、中 P1.11、右 P1.12。
-   - [发型对比](p1.12/hair-comparison.png)和[服饰对比](p1.12/fabric-comparison.png)：上 P1.11、下 P1.12。
+1. 第一步写入 `assets/blender/p1.13/`：`sakura-c.blend`、`front.png`、`side.png`、`back.png`、`face.png`、`front-quarter.png` 和 `rear-quarter.png`。
+2. 第二步拼出 `review.png`。若 `p1.12/` 存在，还会读取其中的正、侧、背、斜前、斜后原图和项目根目录的 `sakura-princess-c-turnaround-02.png`。目录不存在时跳过对比图；目录存在但原图不全时会读取失败。
+   - [卷发光影近景](p1.13/curl-lighting.png)：左 P1.12、右 P1.13，上斜前、下斜后，按原分辨率裁切。
+   - [发结与双马尾](p1.13/ponytail-comparison.png)（从上到下为正、侧、背）、[饰品局部](p1.13/accessories-comparison.png)和[后脑](p1.13/back-comparison.png)：左原画、中 P1.12、右 P1.13。
+   - [发型对比](p1.13/hair-comparison.png)和[服饰对比](p1.13/fabric-comparison.png)：上 P1.12、下 P1.13。
 
 这两步都不会改动网页 GLB 或网页对照图。
 
