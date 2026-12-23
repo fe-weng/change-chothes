@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[2]
 preview = '--preview' in sys.argv
 output = root / 'assets/blender'
 if '--study' in sys.argv:
-    output = output / 'p1.6'
+    output = output / 'p1.9'
 if preview:
     output = root / '.wecode/runtime/cache/work/sakura'
 output.mkdir(parents=True, exist_ok=True)
@@ -140,8 +140,6 @@ def tint_surface(data, mat, points, name, stride):
         colors[:,:3] *= 1+gleam[:,None]*[.54,.68,.59]-shade[:,None]*[.33,.39,.26]
         colors[:,:3] *= (1+.075*np.sin(11*fiber)+.055*np.cos(19*fiber))[:,None]
         colors[:,:3] += glint[:,None]*[.23,.112,.062]
-        if name == '梳纹 · 中分':
-            colors[:,:3] *= (1-.58*np.exp(-(horizontal/5)**2))[:,None]
     layer = data.color_attributes.new(name='SakuraTint',type='FLOAT_COLOR',domain='POINT')
     layer.data.foreach_set('color',colors.astype('f').ravel())
 
@@ -326,43 +324,103 @@ def cap(time, around):
     limit = 1.03+1.79*(1-exp(-((1-cos(angle))/.49)**1.6))
     polar = limit*time
     volume = 1+.008*sin(20*angle+polar*4)*sin(polar)
-    return 132*sin(polar)*sin(angle)*volume, 132*sin(polar)*cos(angle)*volume-10, 178-125*cos(polar)
+    # Keep the underlayer inside the V of the nape.
+    nape = 14*exp(-((angle-pi)/.56)**2-((polar-2.85)/.34)**2)
+    return 132*sin(polar)*sin(angle)*volume, 132*sin(polar)*cos(angle)*volume-10, 178-125*cos(polar)-nape
 
 
 sheet('发根', hair, 64, 160, cap)
+
+
+def parted_hair(sign):
+    # Boundaries on the centre meridian, measured from the crown towards the nape.
+    # All locks on a side share one surface, so their valleys can't open into gaps.
+    parting = np.array([-.72,-.22,.15,.51,.74,1.01,1.30,1.63,2.02,2.34,2.66,2.94,3.36])
+    parting += sign*np.array([0,0,.02,.008,-.012,.018,-.03,.022,.045,-.036,.043,-.02,0])
+    accents = {4:.55,6:1 if sign>0 else .28,7:.26 if sign>0 else .8,9:.45}
+    tie = Vector((.655,.395,.675)).normalized()
+    steps, width = 80, 32
+    points, colors, faces = [], [], []
+    stride = (len(parting)-1)*width+1
+    for row in range(steps+1):
+        t = row/steps
+        arc = sin(pi*t)
+        for col in range(stride):
+            i = min(col//width, len(parting)-2)
+            u = col/width-i
+            phase = 2.37*i+.64*sign
+            theta = (1-u)*parting[i]+u*parting[i+1]
+            theta += (.033*sin(9*theta+3*t+sign)+.052*sign*sin(4*theta))*arc
+            # Travel over the ellipsoid to the bow. Arch at the crown, scoop under at the nape.
+            root = Vector((0,sin(theta),-cos(theta)))
+            x, back, z = root.slerp(tie,t*.974)
+            bend = arc*(-.29*exp(-((theta-.48)/.63)**2)+.24*exp(-((theta-2.02)/.67)**2))
+            back, z = back*cos(bend)-z*sin(bend), z*cos(bend)+back*sin(bend)
+            ridge = sin(pi*u)**.52
+            fullness = (.013+.013*arc)*(.85+.32*cos(phase))
+            root_dip = exp(-(x/.06)**2)
+            crown = exp(-((theta+.26)/.47)**2)*(1-t)**2
+            radius = 1.015+fullness*ridge*(1+.42*(u-.5))*(1-root_dip)-.009*root_dip-.03*t**8-.07*crown
+            # A few tapered subdivisions break up the large fans without detached tips.
+            accent = accents.get(i,0)
+            split = u-(.74-.29*sin(pi*t)+.25*cos(pi*t+phase))
+            lift = accent*arc*exp(-((split-.14)/.14)**2)
+            radius += .014*lift
+            seam = (3.7*sin(2.1*theta-.7)+.6*sin(8*theta))*(1-t)**4
+            pos = seam+sign*(138*x*radius-.38*(1-t)**6)
+            depth = -10-137*back*radius
+            down = 178+126*z*radius-12*exp(-(x/.14)**2-((theta-pi)/.54)**2)
+            points.append((pos,depth,down))
+
+            # Pigment follows each lock rather than a horizontal ring around the head.
+            fiber = u+.033*sin(5*t+phase)*sin(pi*u)
+            grain = .08*sin(19*fiber+phase)+.07*sin(41*fiber)+.06*sin(73*fiber+phase)
+            value = (.5+.47*ridge+grain+.085*sin(phase))*(1-.4*exp(-(x/.043)**2))
+            value *= 1-.15*exp(-((down-266)/52)**2)
+            value += .14*lift-.48*accent*arc*exp(-(split/.072)**2)
+            crest = 157-65*x+5*sin(phase)+4*sin(17*fiber)
+            shine = exp(-((down-crest)/14)**2)*ridge*min(1,6*x)*(.92+.35*sin(38*fiber))
+            shine += .65*exp(-(x/.013)**2-((theta-.78)/.47)**2)
+            colors.append((.112*value+.136*shine,.041*value+.077*shine,.035*value+.068*shine,1))
+            if row and col:
+                k = row*stride+col
+                face = (k-stride-1,k-1,k,k-stride)
+                faces.append(face if sign>0 else face[::-1])
+    obj = mesh('梳纹 · 中分',roots,points,faces)
+    tint = obj.data.color_attributes.new(name='SakuraTint',type='FLOAT_COLOR',domain='POINT')
+    tint.data.foreach_set('color',np.asarray(colors,dtype='f').ravel())
+
+    # Trace fine strands on the sampled surface, tapering before the tie.
+    surface = np.asarray(points).reshape(steps+1,stride,3)
+    for i in range(2,len(parting)-2):
+        for offset, ink, size in ((.06,strand,.46),(.34,fine,.19 if i<8 else .09),(.8,strand,.24)):
+            phase = i*1.8+sign+offset*9
+            path = []
+            for row in range(steps+1):
+                t = row/steps
+                col = width*(i+offset+.052*sin(5*t+phase))
+                k = int(col)
+                a,b = surface[row,k:k+2]
+                path.append((*(a+(col-k)*(b-a)),sin(pi*t)**.65*(.78+.22*cos(6*t+phase))))
+            stroke('梳纹',ink,path,size)
+
+
 for sign in (-1,1):
+    parted_hair(sign)
     def curl(points, shade=hair, ratio=.56):
         controls = []
         for pos,front,down,radius in points:
             bend = max(0,(down-326)/190)
-            sway = sign*bend*sin((down-336)/39)
-            controls.append((sign*(pos+8*sway),front+6*sway,down+5*sign*bend,radius))
+            sway = sign*bend*sin((down-336)/54)
+            controls.append((sign*(pos+5.2*sway),front+4.2*sway,down+3.2*sign*bend,radius))
         lock('卷发',shade,controls,ratio,True)
-    for index, root_angle in enumerate((-.48,-.13,.24,.65,1.08,1.37,1.84,2.25,2.54)):
-        phase = 1.7*index+.6*sign
-        angle = root_angle+.067*sin(phase)
-        breadth = .255+.042*cos(phase)
-        def comb(time, around):
-            sweep = time*1.49
-            flow = time*(1.65-.65*time)
-            overlap = .078*exp(-((angle-1.25)/.5)**2-((time-.38)/.23)**2)
-            part = angle+(breadth+overlap)*sin(around*tau)+(1.35-.31*angle)*flow
-            part += (.1*sin(phase+time*3)+.065*sin(2*pi*time))*sin(pi*time)
-            part += .085*exp(-((angle-1.44)/.72)**2)*sin(pi*time)**2
-            radius = 1+.038*cos(tau*around)+.009*cos(3*tau*around+time*4+phase)
-            radius -= (.12 if index == 0 else .043)*exp(-(time/.083)**2)
-            width = 137*sin(sweep)*radius
-            depth = -10-136*cos(sweep)*sin(part)*radius
-            height = 178-129*cos(sweep)*cos(part)*radius
-            gather = time**3
-            seam = (1.6*sin(5*part)+1.9*sin(17*part))*(1-time)**3
-            return seam+sign*(width-31*gather-2.5*(1-time)**6), depth-36*gather, height+101*gather
-        sheet('梳纹 · 中分',hair,52,40,comb)
-        for offset, tint in ((-.135,strand),(-.08,fine),(.035,fine),(.105,strand)):
-            stroke('梳纹',tint,[(*comb(time,offset+.018*sin(phase+time*5)),sin(pi*time)**1.4) for time in np.linspace(0,1,53)],.32)
-    curl([(2,-102,85,1),(32,-128,119,9),(58,-133,165,11),(82,-115,215,8),(103,-84,263,.3)],hair,.48)
-    curl([(4,-132,139,1),(23,-147,175,5),(54,-142,215,7),(86,-110,247,4),(110,-72,271,.2)],hair,.5)
-    curl([(99,-56,236,8),(104,-47,266,24),(109,-44,289,26),(120,-49,319,32),(139,-56,345,19)],hair,1.53)
+    curl([(52,-41,71,1),(96,-76,109,9),(114,-98,164,11),(111,-101,212,9),(96,-87,249,6),(85,-66,272,.3)],hair,.54)
+    curl([(81,-40,89,1),(117,-62,129,5),(143,-52,175,5),(137,-63,220,7),(113,-83,248,5),(89,-73,266,.4)],hair,.63)
+    curl([(82,-62,96,.2),(118,-75,137,1.7),(154,-55,179,2.1),(151,-59,211,1.4),(129,-77,235,.2)],light)
+    curl([(14,-37,294,.2),(32,-32,304+sign,.7),(54,-37,301-sign,.65),(75,-50,286,.2)],hair)
+    if sign<0:
+        curl([(75,-43,280,2),(56,-46,297,3),(49,-51,311,2),(54,-51,322,.2)],hair)
+    curl([(101,-56,225,7),(104,-51,259,21),(109,-44,289,21),(120,-49,319,25),(139,-56,345,15)],hair,1.16)
     for offset, width in ((-20,10),(-3,15),(19,12)):
         lock('发根 · 绞束',roots,[
             (sign*112,-48+offset,239+offset*.5,2),(sign*126,-45+offset,266,width*.8),
@@ -375,22 +433,22 @@ for sign in (-1,1):
     curl([(0,45,74,4),(62,65,99,30),(103,48,151,32),(118,36,210,23),(104,14,265,14),(96,6,289,3)])
     curl([(9,78,86,4),(74,88,122,15),(120,60,172,12),(145,41,212,6),(137,37,239,2),(121,35,247,.2)],light)
     curl([(68,79,146,9),(88,69,188,14),(82,58,229,11),(77,54,251,6),(65,56,260,.3)],light)
-    curl([(104,-36,271,14),(122,-52,314,30),(158,-64,359,39),(150,-61,391,35),(119,-48,430,31),(128,-36,456,23),(155,-35,466,18),(181,-39,456,15),(186,-44,433,12),(168,-46,424,8),(156,-47,435,4),(163,-46,442,.2)])
-    curl([(107,-25,283,10),(138,-26,331,19),(154,-19,370,23),(135,-15,403,21),(112,-12,436,14),(118,-7,460,9),(143,-6,472,.3)],light)
-    curl([(110,-78,303,11),(164,-92,347,23),(183,-86,382,17),(158,-80,407,17),(133,-76,425,16),(127,-66,448,10),(144,-47,462,.2)])
-    curl([(120,-40,318,4),(180,-37,340,7),(211,-32,373,4),(204,-31,400,2),(183,-30,406,.3)],light)
-    curl([(127,-71,310,2),(171,-79,330,5),(207,-70,359,3),(215,-58,384,1.6),(203,-57,402,.15)],fine)
-    curl([(147,-75,388,3),(181,-74,404,7),(204,-68,428,5),(202,-63,452,3),(183,-58,468,1.8),(168,-56,465,.15)],light)
+    curl([(104,-36,271,11),(124,-54,314,23),(164,-68,359,29),(154,-64,393,26),(116,-50,432,23),(126,-36,458,17),(158,-34,470,13),(188,-40,458,11),(196,-46,432,9),(174,-48,420,6),(158,-48,432,3),(166,-47,440,.2)])
+    curl([(107,-25,283,8),(140,-28,331,14),(158,-20,370,17),(136,-16,405,15),(110,-12,438,10),(116,-7,462,7),(146,-6,474,.3)],light)
+    curl([(110,-78,303,8),(168,-96,347,17),(190,-90,382,13),(162,-82,409,13),(132,-76,427,12),(124,-66,450,8),(146,-47,464,.2)])
+    curl([(120,-40,318,3),(184,-38,340,5),(218,-32,373,3),(210,-31,400,1.6),(186,-30,406,.3)],light)
+    curl([(127,-71,310,2),(175,-82,330,4),(214,-72,359,2.4),(222,-58,384,1.3),(208,-57,402,.15)],fine)
+    curl([(147,-75,388,2.4),(186,-76,404,5),(210,-70,428,3.6),(206,-64,452,2.2),(186,-58,468,1.4),(170,-56,465,.15)],light)
     curl([(120,42,133,2),(145,24,153,4),(156,13,185,2.5),(148,22,204,1),(132,25,211,.15)],light)
     curl([(114,-13,304,2),(144,-7,333,6),(171,-3,369,5),(162,3,398,3),(134,4,419,.2)],light)
     curl([(145,-48,389,6),(186,-47,412,10),(204,-46,438,8),(195,-45,457,5),(172,-42,464,.2)],light)
     curl([(97,44,108,2),(137,27,157,4),(143,32,191,2),(131,43,204,.2)],light)
     curl([(86,58,182,3),(85,61,222,7),(76,63,252,5),(64,61,266,2),(53,57,263,.15)],hair)
-    curl([(105,-60,288,11),(128,-94,322,22),(151,-113,349,27),(156,-121,372,28),(145,-119,394,27),(120,-109,417,21),(112,-94,438,15),(125,-75,458,9),(152,-63,466,.2)],hair,1.03)
-    curl([(112,-78,303,3),(133,-115,333,8),(145,-143,359,10),(142,-146,382,9),(122,-132,405,7),(106,-113,427,4),(106,-95,445,.2)],light)
-    curl([(113,-56,410,8),(112,-75,446,16),(133,-91,463,17),(168,-86,478,14),(175,-61,498,11),(157,-39,513,8),(130,-38,509,6),(125,-48,493,3),(137,-56,488,.15)],hair,1.12)
-    curl([(124,-75,451,4),(163,-94,471,8),(181,-84,491,5),(176,-69,506,3),(162,-56,513,.2)],light)
-    lock('侧卷',light,[(sign*114,-46,289,8),(sign*147,-87,330,17),(sign*178,-127,362,15),(sign*179,-112,395,16),(sign*185,-69,419,11),(sign*192,-47,445,8),(sign*177,-62,463,7),(sign*150,-93,465,6),(sign*133,-110,449,3),(sign*125,-96,439,.2)],.65,True,(sign,0,0))
+    curl([(105,-60,288,8),(130,-98,322,16),(156,-118,349,20),(162,-126,372,21),(148,-122,396,20),(118,-112,419,15),(108,-96,440,11),(122,-76,460,7),(154,-63,468,.2)],hair,.82)
+    curl([(112,-78,303,2.4),(136,-118,333,6),(150,-148,359,7.5),(146,-150,382,7),(124,-136,405,5),(106,-116,427,3),(104,-96,445,.2)],light)
+    curl([(113,-56,410,6),(110,-78,446,12),(134,-96,463,13),(172,-90,478,10),(180,-62,498,8),(160,-38,513,6),(130,-36,509,4.5),(124,-48,493,2.2),(138,-56,488,.15)],hair,.88)
+    curl([(124,-75,451,3),(166,-98,471,6),(186,-86,491,3.6),(180,-70,506,2.2),(164,-56,513,.2)],light)
+    lock('侧卷',light,[(sign*114,-46,289,6),(sign*150,-90,330,13),(sign*184,-132,362,11),(sign*186,-116,395,12),(sign*192,-70,419,8),(sign*198,-46,445,6),(sign*182,-62,463,5),(sign*152,-96,465,4.5),(sign*132,-114,449,2.2),(sign*124,-98,439,.2)],.58,True,(sign,0,0))
     for index in range(3):
         shift = index*24
         lock('鬓发 · 侧梳',hair if index!=1 else light,[(sign*54,74-shift,79,3),(sign*104,60-shift,119,19),(sign*128,33-shift,166,22),(sign*128,3-shift,211,17),(sign*119,-23-shift*.5,252,12),(sign*107,-45,283,.5)],.43,True,(sign,0,0))

@@ -1,28 +1,28 @@
 # 星星娃娃屋｜樱花公主 C 美术交接 · 2026-12-23
 
-**当前只做 P1.6 静态美术评审与精修。** 风格已选 C。用户只认可了腰结、发结内衬和双层蕾丝绿框内的局部光影，尚未确认整体造型。确认前不启动新一轮减面、骨骼绑定、批量服饰迁移或主游戏替换。
+**当前只做 P1.9 静态美术评审与精修。** 用户明确不认可 P1.8 后脑，要求对齐 C 版原画。只有腰结、发结内衬和双层蕾丝绿框内的局部光影获认可。整体确认前不启动新一轮减面、骨骼绑定、批量服饰迁移或主游戏替换。
 
 ## 从这里开始
 
-1. 先读 [AGENTS.md](../AGENTS.md)，运行 `git status -sb` 和 `git log -3 --oneline`。本次交接时 HEAD 为 `7aa5559`，P1.4–P1.6 目录尚未跟踪，建模和拼图脚本也有本地修改。**该提交不能还原 P1.6**；不要重置工作区或覆盖手工修改。`2d9f2f9` 是更早的 P1.1 发型版本。
-2. 评审看 [C 版正侧背原画](../sakura-princess-c-turnaround-02.png)、[P1.6 四视图](../assets/blender/p1.6/review.png) 和 [P1.6 可编辑工程](../assets/blender/p1.6/sakura-c.blend)。[风格对比图](../sakura-princess-styles-01.png) 只参考最右侧 C。缺少本地候选时先核对资产来源，不要用网页截图代替。
-3. `npm run dev` 后按终端实际端口访问 `/sakura.html`，看到的是现有静态 GLB 和 `assets/blender/` 根目录 PNG，**不是 P1.6**。`/?autostart=1` 才是主游戏，仍使用程序化角色。两个网页入口均无需安装 Blender。
+1. 先读 [AGENTS.md](../AGENTS.md)，运行 `git status -sb` 和 `git log -3 --oneline`。本次交接时 HEAD 为 `8091ec2`，P1.7～P1.9 目录尚未跟踪，建模和拼图脚本也有本地修改。**该提交不能还原 P1.9**；不要重置工作区或覆盖手工修改。
+2. 评审看 [C 版正侧背原画](../sakura-princess-c-turnaround-02.png)、[P1.9 四视图](../assets/blender/p1.9/review.png) 和 [P1.9 可编辑工程](../assets/blender/p1.9/sakura-c.blend)。[风格对比图](../sakura-princess-styles-01.png) 只参考最右侧 C。缺少本地候选时先核对资产来源，不要用网页截图代替。
+3. `npm run dev` 后按终端实际端口访问 `/sakura.html`，看到的是现有静态 GLB 和 `assets/blender/` 根目录 PNG，**不是 P1.9**。`/?autostart=1` 才是主游戏，仍使用程序化角色。两个网页入口均无需安装 Blender。
 
 ## 后续任务与验收条件
 
-### 1. 当前：评审 P1.6，优先精修后脑与双马尾
+### 1. 当前：评审 P1.9 后脑
 
-本轮调整了后脑分缝两侧的发束重叠、卷尾的左右偏移和发根反光。胸衣、泡袖、花瓣裙片单独使用樱粉丝绸材质。[发型对比](../assets/blender/p1.6/hair-comparison.png) 和 [服饰对比](../assets/blender/p1.6/fabric-comparison.png) 均为上排 P1.5、下排 P1.6。
+先看[后脑局部对照](../assets/blender/p1.9/back-comparison.png)，从左到右为 C 版原画、P1.8、P1.9。P1.8 的后脑过平，几根尖束孤立在表面。P1.9 用左右两片连续网格重做发流，上层拱起后绕向发结，下层兜向两侧，颈后中间留出小缺口。[发型对比](../assets/blender/p1.9/hair-comparison.png)和[服饰对比](../assets/blender/p1.9/fabric-comparison.png)均为上排 P1.8、下排 P1.9。
 
-- [ ] **后脑与卷尾**：看[背面原图](../assets/blender/p1.6/back.png)右侧发束间的尖缝和中缝重复感。后脑下缘仍有规律的层叠纹，卷尾比原画偏厚。用[斜前](../assets/blender/p1.6/front-quarter.png)和[斜后](../assets/blender/p1.6/rear-quarter.png)检查鬓发、刘海根部、发结收束、卷心留白和裙侧间距；保留低双卷马尾，避免发束像平行硬壳。
-- [ ] **面部、花冠与肤色**：对照[面部近景](../assets/blender/p1.6/face.png)检查脸颊、下巴、莓色眼睛和笑容。侧面检查后花是否悬空、支架是否突出，并复核发根反光和四肢暖色过渡。
+- [ ] **后脑与卷尾**：看[背面原图](../assets/blender/p1.9/back.png)和[斜后](../assets/blender/p1.9/rear-quarter.png)，检查宽束能否从中缝连贯地弯向两侧发结，颈后有无平切、露底。相比原画，下半部仍偏对称，侧边高光偏亮。[斜前](../assets/blender/p1.9/front-quarter.png)复核鬓发、发结和卷尾轮廓。
+- [ ] **面部、花冠与肤色**：对照[面部近景](../assets/blender/p1.9/face.png)检查脸颊、下巴、莓色眼睛和笑容。侧面检查后花是否悬空、支架是否突出，并复核发根反光和四肢暖色过渡。
 - [ ] **服饰与手脚**：复核丝绸褶皱、刺绣、手指与掌心过渡、鞋带贴合及袜口穿插。对照 [P1.3 局部图](../assets/preview/fabric-comparison.jpg)保留腰结和垂带投影、发结与腰结内衬的深浅、双层蕾丝间阴影和明亮底边。该图由上至下为正、侧、背，左网页、右 Blender，仅用于局部回归。
 
 **通过条件**：沿用原相机低采样试渲染，记录各视角待修项和复核结果，提交同角度对照供用户评审。只有用户明确确认整体造型后才进入第 2 阶段。
 
 ### 2. 整体确认后：用同版工程核对网页效果
 
-- [ ] 确认获批工程、PNG 与 GLB 的来源，记录对应版本。当前 [export.py](../scripts/blender/export.py) 仅接受[根目录工程](../assets/blender/sakura-c.blend)，不能直接导出 `p1.6/` 工程。先处理路径及版本对应关系，再按[制作与导出说明](../assets/blender/README.md)更新预览。
+- [ ] 确认获批工程、PNG 与 GLB 的来源，记录对应版本。当前 [export.py](../scripts/blender/export.py) 仅接受[根目录工程](../assets/blender/sakura-c.blend)，不能直接导出 `p1.9/` 工程。先处理路径及版本对应关系，再按[制作与导出说明](../assets/blender/README.md)更新预览。
 - [ ] 核对 `SakuraTint` 和 `FabricAO` 如何合成到 `COLOR_0`，检查「栗色绞束」「樱粉丝绸」的网页材质映射。针对旧预览背发偏暗、四肢明暗较平的问题，先区分源模型与实时渲染差异，避免全局提亮抹平光影。
 - [ ] 在 `/sakura.html` 切换正、侧、背、特写，拖到斜侧检查接缝。对照模式左为实时 GLB、右为 Blender PNG，窄屏上下排列。
 
@@ -46,6 +46,14 @@
 
 ## 历史参考
 
+### P1.7
+
+对照 [C 版原画](../sakura-princess-c-turnaround-02.png)、[P1.7 四视图](../assets/blender/p1.7/review.png) 和 [同角度局部对比](../assets/blender/p1.7/hair-comparison.png)（上排 P1.6，下排 P1.7）。[工程](../assets/blender/p1.7/sakura-c.blend) 收细了双马尾卷束，加大了卷心留白，并加宽后脑发片、错开下缘收束。检查 [背面原图](../assets/blender/p1.7/back.png) 时，留意右侧尖缝、中缝重复感和后脑下缘层叠纹。只认可过先前绿框内的局部修复。
+
+### P1.6
+
+对照 [C 版原画](../sakura-princess-c-turnaround-02.png)、[P1.6 四视图](../assets/blender/p1.6/review.png) 和 [同角度局部对比](../assets/blender/p1.6/hair-comparison.png)（上排 P1.5，下排 P1.6）。[工程](../assets/blender/p1.6/sakura-c.blend) 调整了后脑分缝两侧的发束重叠、卷尾左右偏移和发根反光。检查 [背面原图](../assets/blender/p1.6/back.png) 时，留意右侧尖缝、中缝重复感和偏厚的卷尾。只认可过先前绿框内的局部修复。
+
 ### P1.5
 
 对照 [C 版原画](../sakura-princess-c-turnaround-02.png)、[P1.5 四视图](../assets/blender/p1.5/review.png) 和 [同角度局部对比](../assets/blender/p1.5/hair-comparison.png)（上排 P1.4，下排 P1.5）。[工程](../assets/blender/p1.5/sakura-c.blend) 调整了后脑发流、发结收束、上下卷心的负空间、沿发束的高光和四肢的暖色过渡。检查 [斜后视角](../assets/blender/p1.5/rear-quarter.png) 时，留意卷尾与裙侧的距离、发根是否仍显生硬。只认可过先前绿框内的局部修复。
@@ -56,17 +64,17 @@
 
 ## 现有成果与修改入口
 
-- `scripts/blender/sakura.py`：源模型、面部彩绘、相机和棚灯。`paint()` 负责五官；`cap()`、`comb()`、`curl()`、`fringe()` 负责发型。已调整虹膜与睫毛、脸颊和笑容、深浅发丝、花冠金托、手指、胸衣领绣、袖袜花边、鞋带和小方跟。
+- `scripts/blender/sakura.py`：源模型、面部彩绘、相机和棚灯。`paint()` 负责五官；`cap()`、`parted_hair()`、`curl()`、`fringe()` 负责发型。已调整虹膜与睫毛、脸颊和笑容、深浅发丝、花冠金托、手指、胸衣领绣、袖袜花边、鞋带和小方跟。
 - 裙装已有十片错落花瓣、24 道褶的上层蕾丝、28 道褶的下层杏色纱和前后腰结。`scripts/blender/export.py` 按对象名烘焙遮挡及四肢明暗到 `COLOR_0`。这是当前姿态的静态颜色，不会随换装或动作更新；拆件时必须处理残留投影。
-- `assets/preview/sakura-c.glb` 为当前网页独立预览，约 3.81 MiB、7 个网格、18 个材质、304,168 个三角面，最低点 `y=0`，无蒙皮和内置动画。这些数据不代表 P1.6。导出已有分组简化，不等于已完成性能优化。
+- `assets/preview/sakura-c.glb` 为当前网页独立预览，约 3.81 MiB、7 个网格、18 个材质、304,168 个三角面，最低点 `y=0`，无蒙皮和内置动画。导出已有分组简化，不等于已完成性能优化。P1.9 源工程 1244 个网格对象、约 121 万三角面（未应用修改器，不含曲线），只用于静态评审。
 - `src/preview/sakura.ts`：Meshopt 加载、实时灯光和材质、花束与眨眼原型。主游戏 `src/three/DollhouseViewport.tsx` 仍使用 `createDollRig` 和 `applyOutfitToRig`，与预览分离。生产构建不包含独立预览，Workbox 未预缓存 GLB。
 
 ## 制作与验证
 
-- **制作**：按 [Blender 5.3.1 操作说明](../assets/blender/README.md)先用 `-- --preview` 试渲染到 `.wecode/runtime/cache/work/sakura/`。更新 P1.6 时依次运行 `sakura.py`、`review.py`，两者都加 `-- --study`，对比图依赖 P1.5 原图。**重建会覆盖同名文件，先备份手工修改。** 仅调网页灯光无需重建模型。不要将临时截图、`.blend1` 或 `dev-dist` 自动变化混入提交。
+- **制作**：按 [Blender 5.3.1 操作说明](../assets/blender/README.md)先用 `-- --preview` 试渲染到 `.wecode/runtime/cache/work/sakura/`。更新 P1.9 时依次运行 `sakura.py`、`review.py`，两者都加 `-- --study`，对比图依赖 P1.8 原图和 C 版三视图。**重建会覆盖同名文件，先备份手工修改。** 仅调网页灯光无需重建模型。不要将临时截图、`.blend1` 或 `dev-dist` 自动变化混入提交。
 - **常规检查**：每次改动运行 `npm run lint`、`npx --yes tsx --test src/game/wardrobeLogic.test.ts` 和 `npm run build`。主游戏构建和逻辑测试不验证独立预览，生产包也不包含该入口或 GLB，详见[架构说明](ARCHITECTURE.md)。
-- **历史检查**：此前已检查 Chrome 预览四视角、模拟手机正面，以及主游戏 `/?autostart=1` 在 1440×900 和 390×844 下的画面，未记录控制台错误。这不是 P1.6 网页验收。iPad 真机、全部搭配和离线验收仍待完成。
+- **历史检查**：此前已检查 Chrome 预览四视角、模拟手机正面，以及主游戏 `/?autostart=1` 在 1440×900 和 390×844 下的画面，未记录控制台错误。这不是 P1.9 网页验收。iPad 真机、全部搭配和离线验收仍待完成。
 
 ## 可直接发给下一会话
 
-> 先读 AGENTS.md 和 docs/HANDOFF.md，对照 C 版原画、最新四视图及 P1.3 局部回归图。只有绿框光影修复获认可，整体美术仍要继续。请优先精修后脑和双马尾，先试渲染再更新正式资产，保留腰结、发结和蕾丝效果。先不做减面、绑定或主游戏替换。
+> 先读 AGENTS.md 和 docs/HANDOFF.md，看 P1.9 的 back-comparison.png 和斜后图。用户不认可 P1.8 后脑，P1.9 重做了从中缝到发结的弧形宽束，仍待确认。先试渲染再更新正式资产，保留腰结、发结和蕾丝效果。先不做减面、绑定或主游戏替换。

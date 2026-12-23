@@ -10,3 +10,5 @@ coverage/
 .wecode/
 .vscode/
 /open.wecode
+
+.cursor/

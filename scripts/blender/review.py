@@ -5,9 +5,10 @@ import bpy
 import numpy as np
 
 
-folder = Path(__file__).resolve().parents[2] / 'assets/blender'
+root = Path(__file__).resolve().parents[2]
+folder = root / 'assets/blender'
 if '--study' in sys.argv:
-    folder = folder / 'p1.6'
+    folder = folder / 'p1.9'
 
 
 def read_render(view, width, height, source=folder):
@@ -31,8 +32,15 @@ views = [read_render(view,800,1200)[:,90:-90] for view in ('front','side','back'
 views.append(read_render('face',1200,1200))
 save_board('review.png', np.concatenate(views, axis=1))
 
-previous = folder.parent / 'p1.5'
+previous = folder.parent / 'p1.8'
 if '--study' in sys.argv and previous.is_dir():
+    # Match the crown-to-nape scale of C's rightmost view. Blender rows start at the bottom.
+    reference = read_render('sakura-princess-c-turnaround-02',2304,1536,root)
+    crops = [reference[-540:,1616:2192]]
+    for source in (previous,folder):
+        crops.append(read_render('back',992,1488,source)[-561:-21,208:784])
+    save_board('back-comparison.png',np.concatenate(crops,axis=1))
+
     rows = []
     for source in (folder,previous):
         views = [read_render(view,600,900,source)[420:,95:-95] for view in ('front','side','back')]
