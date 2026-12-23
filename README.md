@@ -6,14 +6,14 @@
 
 ## 美术升级进度
 
-**当前任务：评审樱花公主 C 版 P1.9 静态样板。** 先看[后脑对照](assets/blender/p1.9/back-comparison.png)（从左到右：C 版原画、P1.8、P1.9），再看 [P1.9 四视图](assets/blender/p1.9/review.png)。只有腰结、发结内衬和双层蕾丝的局部光影获认可，整体造型仍待确认。评审清单和后续任务见[项目交接](docs/HANDOFF.md)。
+**当前任务：评审樱花公主 C 版 P1.12 静态样板。** 先看[发结和双马尾对照](assets/blender/p1.12/ponytail-comparison.png)（从左到右：C 版原画、P1.11、P1.12），再看 [P1.12 四视图](assets/blender/p1.12/review.png)。P1.9 后脑的发流方向已获认可，整体造型仍待确认。评审清单和后续任务见[项目交接](docs/HANDOFF.md)。
 
-截至 2026-12-23，`assets/blender/` 下的 P1.7～P1.9 尚未纳入 Git 跟踪。仅拉取仓库可能缺少候选工程和评审图。制作步骤见 [Blender 说明](assets/blender/README.md)。
+P1.9 已纳入 Git 跟踪，P1.10 至 P1.12 为本地候选。制作步骤见 [Blender 说明](assets/blender/README.md)。
 
 运行 `npm run dev` 后可打开两个入口，均无需安装 Blender：
 
 - `/?autostart=1`：主游戏，使用支持换装和动作的程序化角色。
-- `/sakura.html`：开发用独立预览，展示[现有静态 GLB](assets/preview/sakura-c.glb)，可切换正面、侧面、背面、面部近景，对照 [Blender 根目录渲染图](assets/blender/review.png)。**该页尚未同步 P1.9**，不包含完整换装，也不随主游戏发布。
+- `/sakura.html`：开发用独立预览，展示[现有静态 GLB](assets/preview/sakura-c.glb)，可切换正面、侧面、背面、面部近景，对照 [Blender 根目录渲染图](assets/blender/review.png)。**该页尚未同步 P1.12**，不包含完整换装，也不随主游戏发布。
 
 ## 核心功能
 

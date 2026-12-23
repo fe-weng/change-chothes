@@ -8,7 +8,7 @@ import numpy as np
 root = Path(__file__).resolve().parents[2]
 folder = root / 'assets/blender'
 if '--study' in sys.argv:
-    folder = folder / 'p1.9'
+    folder = folder / 'p1.12'
 
 
 def read_render(view, width, height, source=folder):
@@ -32,14 +32,33 @@ views = [read_render(view,800,1200)[:,90:-90] for view in ('front','side','back'
 views.append(read_render('face',1200,1200))
 save_board('review.png', np.concatenate(views, axis=1))
 
-previous = folder.parent / 'p1.8'
+previous = folder.parent / 'p1.11'
 if '--study' in sys.argv and previous.is_dir():
     # Match the crown-to-nape scale of C's rightmost view. Blender rows start at the bottom.
     reference = read_render('sakura-princess-c-turnaround-02',2304,1536,root)
     crops = [reference[-540:,1616:2192]]
+    waists = [reference[-846:-580,1724:2084]]
     for source in (previous,folder):
-        crops.append(read_render('back',992,1488,source)[-561:-21,208:784])
+        back = read_render('back',992,1488,source)
+        crops.append(back[-561:-21,208:784])
+        waists.append(back[-866:-600,316:676])
     save_board('back-comparison.png',np.concatenate(crops,axis=1))
+
+    # Use the same three columns for the rear crown, hair bow and waist bow.
+    details = []
+    gap = np.ones((5,360,4),dtype='f')
+    for crop, waist in zip(crops,waists):
+        details.append(np.concatenate((waist,gap,crop[-540:-349,204:564],gap,crop[-158:,108:468])))
+    save_board('accessories-comparison.png',np.concatenate(details,axis=1))
+
+    # Align the tie heights, preserving the relative widths of the bows and curl openings.
+    rows = []
+    for view, ref_x, model_x in (('back',1895,476),('side',1056,377),('front',391,476)):
+        crops = [reference[-810:-350,ref_x:ref_x+388]]
+        for source in (previous,folder):
+            crops.append(read_render(view,992,1488,source)[-838:-378,model_x:model_x+388])
+        rows.append(np.concatenate(crops,axis=1))
+    save_board('ponytail-comparison.png',np.concatenate(rows,axis=0))
 
     rows = []
     for source in (folder,previous):

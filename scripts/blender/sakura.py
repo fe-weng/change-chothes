@@ -2,6 +2,7 @@ import sys
 from math import cos, sin, pi, exp, sqrt, tau
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -11,7 +12,7 @@ root = Path(__file__).resolve().parents[2]
 preview = '--preview' in sys.argv
 output = root / 'assets/blender'
 if '--study' in sys.argv:
-    output = output / 'p1.9'
+    output = output / 'p1.12'
 if preview:
     output = root / '.wecode/runtime/cache/work/sakura'
 output.mkdir(parents=True, exist_ok=True)
@@ -92,7 +93,7 @@ silk = material('樱粉丝绸', 'd66480', .28)
 silk_shader = silk.node_tree.nodes['Principled BSDF']
 silk_shader.inputs['Sheen Weight'].default_value = .19
 silk_shader.inputs['Sheen Tint'].default_value = (1,.59,.48,1)
-for painted in (skin, hair, light, roots, silk):
+for painted in (skin, hair, light, roots, silk, pink, petal_white):
     tree = painted.node_tree
     pigment = tree.nodes.new('ShaderNodeAttribute')
     pigment.attribute_name = 'SakuraTint'
@@ -103,7 +104,38 @@ for painted in (skin, hair, light, roots, silk):
 def tint_surface(data, mat, points, name, stride):
     horizontal, depth, down = np.asarray(points).T
     colors = np.tile(mat.diffuse_color,(len(points),1))
-    if mat == silk:
+    if mat == petal_white:
+        radius = np.linspace(0,1,len(points)//stride).repeat(stride)
+        edge = np.sin(tau*(np.arange(len(points))%stride)/stride)**2
+        colors[:,:3] *= 1-(1-radius[:,None])**2*[.09,.60,.58]
+        colors[:,:3] *= 1-edge[:,None]*[.035,.15,.14]
+    elif mat == pink:
+        t = np.linspace(0,1,len(points)//stride).repeat(stride)
+        v = np.tile(np.arange(stride),len(points)//stride)
+        if name.startswith('缎带 · 蝶翼'):
+            wrapped = name.endswith('环绕')
+            if wrapped:
+                t = 1-np.abs(2*t-1)
+            across = np.sin(tau*v/stride)
+            crease = np.exp(-((across-.09*t)/.24)**2)
+            shadow = .35*np.exp(-(t/.24)**2)+.46*crease*(1-t)**1.6
+            highlight = np.exp(-((np.abs(across)-.49)/.22)**2-((t-.53)/.37)**2)
+            highlight += .46*np.exp(-((t-.93)/.09)**2)
+            shadow += .21*np.clip((np.abs(across)-.55)/.45,0,1)
+            if wrapped:
+                shadow += .23*np.exp(-((across-.19*t)/.19)**2)*np.sin(pi*t)
+                shadow += .18*np.maximum(0,across)
+                highlight += .45*np.exp(-((across+.22-.17*t)/.14)**2)*np.sin(pi*t)
+        elif name == '蝴蝶结心':
+            shadow = .52*(2*t-1)**4
+            highlight = np.exp(-((t-.36)/.21)**2)*np.maximum(0,np.cos(tau*v/stride))**4
+        else:
+            across = 2*v/(stride-1)-1
+            shadow = .4*np.exp(-(t/.44)**2)+.14*np.exp(-((across+.35)/.24)**2)
+            highlight = .58*np.exp(-((across-.31+.14*t)/.26)**2)
+        colors[:,:3] *= 1-shadow[:,None]*[.78,1,.88]
+        colors[:,:3] += highlight[:,None]*[.35,.23,.24]
+    elif mat == silk:
         along = np.linspace(0,1,len(points)//stride).repeat(stride)
         across = np.tile(np.arange(stride)/stride,len(points)//stride)
         if name == '樱瓣裙片':
@@ -140,6 +172,9 @@ def tint_surface(data, mat, points, name, stride):
         colors[:,:3] *= 1+gleam[:,None]*[.54,.68,.59]-shade[:,None]*[.33,.39,.26]
         colors[:,:3] *= (1+.075*np.sin(11*fiber)+.055*np.cos(19*fiber))[:,None]
         colors[:,:3] += glint[:,None]*[.23,.112,.062]
+        if mat == roots:
+            side_lock = np.exp(-((down-164)/68)**2)*np.clip((-depth-45)/42,0,1)
+            colors[:,:3] *= 1-side_lock[:,None]*[.32,.18,.12]
     layer = data.color_attributes.new(name='SakuraTint',type='FLOAT_COLOR',domain='POINT')
     layer.data.foreach_set('color',colors.astype('f').ravel())
 
@@ -163,7 +198,7 @@ def sheet(name, mat, rows, cols, sample, loop=True, thickness=0):
             end = row*stride + (col+1)%stride
             faces.append((start, start+stride, end+stride, end))
     obj = mesh(name, mat, points, faces)
-    if mat in (skin,hair,light,roots,silk):
+    if mat in (skin,hair,light,roots,silk,pink,petal_white):
         tint_surface(obj.data,mat,points,name,stride)
     if thickness:
         obj.modifiers.new('布厚', 'SOLIDIFY').thickness = thickness*.005
@@ -205,8 +240,11 @@ def stroke(name, mat, points, radius, cyclic=False):
     return place(name, data)
 
 
-def lock(name, mat, control, ratio=.56, grooves=False, axis=(0,1,0)):
+def lock(name, mat, control, ratio=.56, grooves=False, axis=(0,1,0), spiral=False):
     keys = np.array(control, float)
+    if spiral:
+        # Ease the control polygon before bending a broad lock around a small curl.
+        keys[1:-1,:3] = (keys[:-2,:3]+8*keys[1:-1,:3]+keys[2:,:3])/10
     steps = len(keys)*7
     frames = []
     for time in np.linspace(0, 1, steps+1):
@@ -215,12 +253,27 @@ def lock(name, mat, control, ratio=.56, grooves=False, axis=(0,1,0)):
         across = tangent.cross(Vector(axis)).normalized()
         normal = across.cross(tangent)
         frames.append((Vector(center[:3]), across*center[3], normal*center[3]*ratio))
+    if spiral:
+        # Tight turns need a narrower section than the local radius of curvature.
+        centers = np.array([frame[0] for frame in frames])
+        delta = np.diff(centers,axis=0)
+        lengths = np.linalg.norm(delta,axis=1)
+        turn = np.linalg.norm(np.diff(delta/lengths[:,None],axis=0),axis=1)
+        limits = .72*(lengths[1:]+lengths[:-1])/(2*np.maximum(turn,1e-6))
+        radii = np.array([across.length for _,across,_ in frames])
+        factors = np.minimum(1,np.pad(limits,1,mode='edge')/radii)
+        for _ in range(12):
+            padded = np.pad(factors,1,mode='edge')
+            factors = np.minimum(factors,(padded[:-2]+2*factors+padded[2:])/4)
+        frames = [(p,w*f,n*f) for (p,w,n),f in zip(frames,factors)]
     def surface(time, around):
         center, across, normal = frames[round(time*steps)]
         angle = around*tau
         volume = 1+.017*cos(9*angle+time*4)+.009*sin(14*angle-time*5) if grooves else 1
         return center + (across*sin(angle)+normal*cos(angle))*volume
-    sheet(name, mat, steps, 64 if grooves else 16, surface)
+    obj = sheet(name, mat, steps, 64 if grooves else 16, surface)
+    if spiral:
+        obj.data.flip_normals()
     if grooves:
         for offset, tint in ((-.14,fine),(-.065,strand),(.07,fine),(.095,fine),(.41,strand),(.54,fine)):
             stroke('发丝', tint, [(*surface(time, offset+.038*sin(time*5+offset)), sin(pi*time)**.85) for time in np.linspace(0,1,steps+1)], .39)
@@ -336,9 +389,10 @@ def parted_hair(sign):
     # Boundaries on the centre meridian, measured from the crown towards the nape.
     # All locks on a side share one surface, so their valleys can't open into gaps.
     parting = np.array([-.72,-.22,.15,.51,.74,1.01,1.30,1.63,2.02,2.34,2.66,2.94,3.36])
-    parting += sign*np.array([0,0,.02,.008,-.012,.018,-.03,.022,.045,-.036,.043,-.02,0])
-    accents = {4:.55,6:1 if sign>0 else .28,7:.26 if sign>0 else .8,9:.45}
-    tie = Vector((.655,.395,.675)).normalized()
+    parting += sign*np.array([0,0,.02,.008,-.012,.018,.022,-.026,.009,.025,-.048,-.02,0])
+    accents = {4:.34,6:.36 if sign>0 else .19,7:.22 if sign>0 else .6,9:.32}
+    # Aim the whole left fan higher, keeping the surface ordered near its narrow tip.
+    tie = Vector((.704,.438,.56) if sign>0 else (.655,.395,.675)).normalized()
     steps, width = 80, 32
     points, colors, faces = [], [], []
     stride = (len(parting)-1)*width+1
@@ -350,14 +404,20 @@ def parted_hair(sign):
             u = col/width-i
             phase = 2.37*i+.64*sign
             theta = (1-u)*parting[i]+u*parting[i+1]
-            theta += (.033*sin(9*theta+3*t+sign)+.052*sign*sin(4*theta))*arc
+            theta += (.022*sin(9*theta+3*t+sign)+.027*sign*sin(4*theta))*arc
+            # In the back view the viewer's left lock lifts over the lower fan;
+            # the right falls in a longer sweep. Keep both endpoints fixed.
+            if sign>0:
+                theta += (.16-.21*t)*exp(-((theta-1.55)/.55)**2)*arc
+            else:
+                theta += .04*exp(-((theta-1.58)/.42)**2)*arc
             # Travel over the ellipsoid to the bow. Arch at the crown, scoop under at the nape.
             root = Vector((0,sin(theta),-cos(theta)))
             x, back, z = root.slerp(tie,t*.974)
             bend = arc*(-.29*exp(-((theta-.48)/.63)**2)+.24*exp(-((theta-2.02)/.67)**2))
             back, z = back*cos(bend)-z*sin(bend), z*cos(bend)+back*sin(bend)
             ridge = sin(pi*u)**.52
-            fullness = (.013+.013*arc)*(.85+.32*cos(phase))
+            fullness = (.011+.012*arc)*(.85+.32*cos(phase))
             root_dip = exp(-(x/.06)**2)
             crown = exp(-((theta+.26)/.47)**2)*(1-t)**2
             radius = 1.015+fullness*ridge*(1+.42*(u-.5))*(1-root_dip)-.009*root_dip-.03*t**8-.07*crown
@@ -366,22 +426,34 @@ def parted_hair(sign):
             split = u-(.74-.29*sin(pi*t)+.25*cos(pi*t+phase))
             lift = accent*arc*exp(-((split-.14)/.14)**2)
             radius += .014*lift
+            # Roll a narrow lip over the shadow of the broad lock, fading out at the tie.
+            overlap = arc**1.4 if sign>0 and i==6 else 0
+            radius += .019*overlap*ridge*exp(-((u-.81)/.2)**2)
             seam = (3.7*sin(2.1*theta-.7)+.6*sin(8*theta))*(1-t)**4
             pos = seam+sign*(138*x*radius-.38*(1-t)**6)
             depth = -10-137*back*radius
             down = 178+126*z*radius-12*exp(-(x/.14)**2-((theta-pi)/.54)**2)
+            down += 3*sign*arc*exp(-((theta-2.7)/.5)**2)
             points.append((pos,depth,down))
 
             # Pigment follows each lock rather than a horizontal ring around the head.
             fiber = u+.033*sin(5*t+phase)*sin(pi*u)
-            grain = .08*sin(19*fiber+phase)+.07*sin(41*fiber)+.06*sin(73*fiber+phase)
-            value = (.5+.47*ridge+grain+.085*sin(phase))*(1-.4*exp(-(x/.043)**2))
-            value *= 1-.15*exp(-((down-266)/52)**2)
+            grain = .054*sin(19*fiber+phase)+.065*sin(41*fiber)+.044*sin(73*fiber+phase)
+            value = (.43+.58*ridge+grain+.063*sin(phase))*(1-.45*exp(-(x/.043)**2))
+            value *= 1-.09*exp(-((down-266)/52)**2)
             value += .14*lift-.48*accent*arc*exp(-(split/.072)**2)
-            crest = 157-65*x+5*sin(phase)+4*sin(17*fiber)
-            shine = exp(-((down-crest)/14)**2)*ridge*min(1,6*x)*(.92+.35*sin(38*fiber))
-            shine += .65*exp(-(x/.013)**2-((theta-.78)/.47)**2)
-            colors.append((.112*value+.136*shine,.041*value+.077*shine,.035*value+.068*shine,1))
+            value += .19*overlap*exp(-((u-.83)/.12)**2)
+            if sign>0 and i==7:
+                value *= 1-.39*arc*exp(-(u/.21)**2)
+            # Reserve the bright highlight for the contour and break the inner
+            # glint across fibers instead of striping every lock equally.
+            side = exp(-((x-.78)/.25)**2-((down-140)/84)**2)
+            value *= 1-.4*side
+            crest = 156-61*x+4*sin(phase)+3*sin(17*fiber)
+            shine = exp(-((down-crest)/17)**2)*ridge*min(1,6*x)*(.78+.22*sin(38*fiber))
+            shine *= 1-.65*side
+            shine += .64*exp(-(x/.013)**2-((theta-.78)/.47)**2)
+            colors.append((.107*value+.105*shine,.044*value+.058*shine,.037*value+.052*shine,1))
             if row and col:
                 k = row*stride+col
                 face = (k-stride-1,k-1,k,k-stride)
@@ -393,7 +465,7 @@ def parted_hair(sign):
     # Trace fine strands on the sampled surface, tapering before the tie.
     surface = np.asarray(points).reshape(steps+1,stride,3)
     for i in range(2,len(parting)-2):
-        for offset, ink, size in ((.06,strand,.46),(.34,fine,.19 if i<8 else .09),(.8,strand,.24)):
+        for offset, ink, size in ((.06,strand,.53),(.34,fine,.14 if i<7 else .07),(.8,strand,.24)):
             phase = i*1.8+sign+offset*9
             path = []
             for row in range(steps+1):
@@ -414,13 +486,13 @@ for sign in (-1,1):
             sway = sign*bend*sin((down-336)/54)
             controls.append((sign*(pos+5.2*sway),front+4.2*sway,down+3.2*sign*bend,radius))
         lock('卷发',shade,controls,ratio,True)
-    curl([(52,-41,71,1),(96,-76,109,9),(114,-98,164,11),(111,-101,212,9),(96,-87,249,6),(85,-66,272,.3)],hair,.54)
-    curl([(81,-40,89,1),(117,-62,129,5),(143,-52,175,5),(137,-63,220,7),(113,-83,248,5),(89,-73,266,.4)],hair,.63)
-    curl([(82,-62,96,.2),(118,-75,137,1.7),(154,-55,179,2.1),(151,-59,211,1.4),(129,-77,235,.2)],light)
-    curl([(14,-37,294,.2),(32,-32,304+sign,.7),(54,-37,301-sign,.65),(75,-50,286,.2)],hair)
+    curl([(52,-41,71,1),(96,-76,109,9),(114,-98,164,11),(111,-101,212,9),(96,-87,249,6),(85,-66,272,.3)],roots,.54)
+    curl([(81,-40,89,1),(117,-62,129,5),(143,-52,175,5),(135,-67,216,10),(113,-83,243,10),(89,-73,266,.4)],roots,.63)
+    curl([(82,-62,96,.2),(118,-75,137,1.7),(154,-55,179+6*sign,2.1),(151,-59,211,1.4),(129,-77,235,.2)],light)
+    curl([(14,-37,294,.2),(32,-32,302+sign,.55),(54,-37,299+sign,.5),(75,-50,286,.2)],hair)
     if sign<0:
         curl([(75,-43,280,2),(56,-46,297,3),(49,-51,311,2),(54,-51,322,.2)],hair)
-    curl([(101,-56,225,7),(104,-51,259,21),(109,-44,289,21),(120,-49,319,25),(139,-56,345,15)],hair,1.16)
+    curl([(99,-56,232,6),(104,-51,259,21),(109,-44,289,21),(120,-49,319,25),(139,-56,345,15)],roots,1.12)
     for offset, width in ((-20,10),(-3,15),(19,12)):
         lock('发根 · 绞束',roots,[
             (sign*112,-48+offset,239+offset*.5,2),(sign*126,-45+offset,266,width*.8),
@@ -433,22 +505,44 @@ for sign in (-1,1):
     curl([(0,45,74,4),(62,65,99,30),(103,48,151,32),(118,36,210,23),(104,14,265,14),(96,6,289,3)])
     curl([(9,78,86,4),(74,88,122,15),(120,60,172,12),(145,41,212,6),(137,37,239,2),(121,35,247,.2)],light)
     curl([(68,79,146,9),(88,69,188,14),(82,58,229,11),(77,54,251,6),(65,56,260,.3)],light)
-    curl([(104,-36,271,11),(124,-54,314,23),(164,-68,359,29),(154,-64,393,26),(116,-50,432,23),(126,-36,458,17),(158,-34,470,13),(188,-40,458,11),(196,-46,432,9),(174,-48,420,6),(158,-48,432,3),(166,-47,440,.2)])
-    curl([(107,-25,283,8),(140,-28,331,14),(158,-20,370,17),(136,-16,405,15),(110,-12,438,10),(116,-7,462,7),(146,-6,474,.3)],light)
-    curl([(110,-78,303,8),(168,-96,347,17),(190,-90,382,13),(162,-82,409,13),(132,-76,427,12),(124,-66,450,8),(146,-47,464,.2)])
-    curl([(120,-40,318,3),(184,-38,340,5),(218,-32,373,3),(210,-31,400,1.6),(186,-30,406,.3)],light)
-    curl([(127,-71,310,2),(175,-82,330,4),(214,-72,359,2.4),(222,-58,384,1.3),(208,-57,402,.15)],fine)
-    curl([(147,-75,388,2.4),(186,-76,404,5),(210,-70,428,3.6),(206,-64,452,2.2),(186,-58,468,1.4),(170,-56,465,.15)],light)
     curl([(120,42,133,2),(145,24,153,4),(156,13,185,2.5),(148,22,204,1),(132,25,211,.15)],light)
-    curl([(114,-13,304,2),(144,-7,333,6),(171,-3,369,5),(162,3,398,3),(134,4,419,.2)],light)
-    curl([(145,-48,389,6),(186,-47,412,10),(204,-46,438,8),(195,-45,457,5),(172,-42,464,.2)],light)
     curl([(97,44,108,2),(137,27,157,4),(143,32,191,2),(131,43,204,.2)],light)
     curl([(86,58,182,3),(85,61,222,7),(76,63,252,5),(64,61,266,2),(53,57,263,.15)],hair)
-    curl([(105,-60,288,8),(130,-98,322,16),(156,-118,349,20),(162,-126,372,21),(148,-122,396,20),(118,-112,419,15),(108,-96,440,11),(122,-76,460,7),(154,-63,468,.2)],hair,.82)
-    curl([(112,-78,303,2.4),(136,-118,333,6),(150,-148,359,7.5),(146,-150,382,7),(124,-136,405,5),(106,-116,427,3),(104,-96,445,.2)],light)
-    curl([(113,-56,410,6),(110,-78,446,12),(134,-96,463,13),(172,-90,478,10),(180,-62,498,8),(160,-38,513,6),(130,-36,509,4.5),(124,-48,493,2.2),(138,-56,488,.15)],hair,.88)
-    curl([(124,-75,451,3),(166,-98,471,6),(186,-86,491,3.6),(180,-70,506,2.2),(164,-56,513,.2)],light)
-    lock('侧卷',light,[(sign*114,-46,289,6),(sign*150,-90,330,13),(sign*184,-132,362,11),(sign*186,-116,395,12),(sign*192,-70,419,8),(sign*198,-46,445,6),(sign*182,-62,463,5),(sign*152,-96,465,4.5),(sign*132,-114,449,2.2),(sign*124,-98,439,.2)],.58,True,(sign,0,0))
+
+    # Turn the spiral plane diagonally so the opening reads in profile as well as head-on.
+    def ponytail(points, shade=hair, ratio=.8):
+        controls = []
+        for x, back, down, radius in points:
+            t = max(0,(down-310)/200)
+            controls.append((sign*x+6*t*sin(6*t),-back+5*sign*t,down+8*sign*t*t,radius))
+        lock('卷发 · 马尾',shade,controls,ratio,True,(sign,1,0),spiral=True)
+
+    ponytail([(112,43,277,14),(131,63,317,28),(155,88,350,34),(150,98,383,35),
+              (123,76,418,31),(125,60,447,27),(153,76,465,23),(184,107,462,18),
+              (199,130,442,14),(191,135,422,13),(171,119,416,11),(152,96,430,8),(139,82,451,.3)])
+    ponytail([(109,26,286,9),(126,32,321,20),(146,45,360,24),(135,49,389,21),
+              (111,46,428,16),(127,46,455,12),(158,66,469,6),(184,102,462,.3)],light,.64)
+    ponytail([(110,63,284,10),(139,94,321,21),(163,120,357,24),(159,119,386,24),
+              (134,87,416,20),(126,72,443,17),(146,95,461,11),(180,111,466,.3)])
+    ponytail([(126,48,307,7),(173,74,339,19),(188,94,366,19),(176,102,393,16),
+              (145,70,417,14),(138,57,438,10),(157,74,454,6),(183,111,458,.3)],light,.68)
+    # A tighter undercurl drops below the broad sweep and tapers back into it.
+    ponytail([(118,78,404,8),(105,65,434,13),(119,74,461,16),(154,109,473,14),
+              (177,121,489,11),(170,102,506,12),(146,76,510,11),(126,64,500,8),
+              (124,66,481,5),(143,91,472,.2)],hair,.9)
+    ponytail([(106,62,432,5),(119,53,459,9),(155,92,474,8),(180,112,493,6),
+              (176,101,507,4),(154,80,519,2),(141,77,513,.2)],light)
+    ponytail([(119,68,298,3),(161,123,335,9),(179,145,365,9),(164,141,391,7),
+              (130,107,416,4),(123,90,440,.2)],light)
+    ponytail([(126,47,313,4),(185,96,334,7),(215,145,361,5),(213,163,389,4),
+              (193,150,407,2),(170,111,406,.2)],light)
+    ponytail([(145,77,326,2),(200,129,345,3),(229,164,374,2),(211,148,396,.2)],fine)
+    ponytail([(161,89,377,4),(185,113,403,9),(206,128,427,9),(200,119,451,7),
+              (180,100,463,4),(160,89,458,.2)],light)
+    ponytail([(157,95,386,5),(176,128,409,10),(188,149,430,8),(180,141,453,5),
+              (154,111,469,2),(140,94,456,.2)],hair)
+    ponytail([(110,41,302,5),(142,37,330,10),(174,54,355,12),(179,72,376,9),
+              (158,74,402,6),(138,61,418,.3)],hair)
     for index in range(3):
         shift = index*24
         lock('鬓发 · 侧梳',hair if index!=1 else light,[(sign*54,74-shift,79,3),(sign*104,60-shift,119,19),(sign*128,33-shift,166,22),(sign*128,3-shift,211,17),(sign*119,-23-shift*.5,252,12),(sign*107,-45,283,.5)],.43,True,(sign,0,0))
@@ -471,7 +565,8 @@ def star(center, radius, facing=1):
         angle = index*pi/5
         length = radius if index%2==0 else radius*.51
         points.append(Vector(center)+Vector((length*sin(angle),0,-length*cos(angle))))
-    obj = mesh('星芒',gold,points,[(0,index+1,(index+1)%10+1) for index in range(10)],False)
+    faces = [(0,index+1,(index+1)%10+1) for index in range(10)]
+    obj = mesh('星芒',gold,points,faces if facing<0 else [f[::-1] for f in faces],False)
     obj.modifiers.new('金托','SOLIDIFY').thickness=.009
     bevel = obj.modifiers.new('磨边','BEVEL')
     bevel.width=.003
@@ -489,66 +584,135 @@ def flower(center, radius, mat=cream, angle=0, tilt=0):
         def petal(time, around):
             width = sin(pi*time)**.6*(.22+.29*time)
             length = time-.085*time**5*exp(-14*sin(around*tau)**2)
-            thickness = .30 if mat == petal_white else .11
-            cup = .15*time+.16*time**4+thickness*width*cos(around*tau)+.08*sin(around*tau)**2
+            cup = .15*time+.16*time**4+.11*width*cos(around*tau)+.08*sin(around*tau)**2
             return Vector(center)+radius*(outward*length+across*width*sin(tau*around)+normal*cup)
         sheet('八重樱 · 花瓣',mat,10,12,petal)
     gem('花蕊',gold, Vector(center)+normal*.2*radius,(radius*.21,)*3)
 
 
 def bow(center, scale, facing=1, long=False):
+    side = 0 if long else (1 if center[0]>0 else -1)
+    tilt = -.215*side
     def local(horizontal, front, down):
-        return Vector(center)+scale*Vector((horizontal,front*facing,down))
+        x = horizontal*cos(tilt)-down*sin(tilt)
+        return Vector(center)+scale*Vector((x,front*facing,
+                                            down*cos(tilt)+horizontal*sin(tilt)))
     for sign in (-1,1):
+        outer = sign == side
         def loop(time, around):
             angle = tau*around
             if not long:
-                return local(sign*(3+48*time+4*sin(pi*time)+4*cos(angle)*time),
-                             (5+8*time)*cos(angle)+3*sin(2.5*pi*sin(angle))*sin(pi*time),
-                             (9+18*sin(time*2.08))*sin(angle)-5*time)
+                y = sin(angle)
+                if outer:
+                    # A single continuous loop from the front/back pleat to the side pinch.
+                    a = time*pi/2
+                    t = sin(pi*time)
+                    fold = -cos(2*pi*(y-.18*t))*sin(pi*t)*4
+                    r = (6+7*t+fold)*cos(angle)-3*t*y
+                    return Vector((side*(111+(44+14*t*t+r)*sin(a)), -54+facing*(62+r)*cos(a),
+                                   289+(9+16*t**.8)*y-(11-6*facing)*t+2*t*y*y))
+                flare = sin(pi*time)**.7
+                fold = -cos(2*pi*(y-.09*time))*flare*(1-time)
+                return local(sign*(3+51*time+5*flare+5*cos(angle)*time-7*y*y*time**3),
+                             (5+10*time+5*flare+7*fold-6*time**4)*cos(angle)-4*time**3*y,
+                             (9+17*sin(time*2.18))*y-3*time+1.6*fold)
             width = 8+20*sin(time*2.13)
             fold = sin(2.25*pi*sin(angle)+.48*sign+.6*time)
             pinch = (1-time)**.7*sin(pi*time)**.55
             return local(sign*(3+48*time+4*sin(pi*time)+4*cos(angle)*time-5*time**3*sin(angle)**2),
                          (5+9*time+6*fold*pinch)*cos(angle),
                          width*sin(angle)-(6+sign)*time+2*fold*pinch)
-        sheet('缎带 · 蝶翼',pink,26,48,loop,True,1.4)
+        name = '缎带 · 蝶翼 · 环绕' if outer else '缎带 · 蝶翼'
+        wing = sheet(name,pink,52 if outer else 26,48,loop,True,1.4)
+        if sign*facing>0:
+            wing.data.flip_normals()
+        if outer:
+            continue
         stroke('滚边',lining,[loop(1,index/64) for index in range(64)],.85,True)
         def tail(time, across):
             offset = across*2-1
             drape = sin(pi*time)*long
+            drop = 98 if long else 49
+            lift = 0 if long else 10*time**2
             return local(sign*(8+(40 if long else 21)*time+offset*(10+time*16)+5*drape),
-                         -2+time*(83 if long else 4)+(4+3*drape)*sin(offset*4+time*2)-6*offset*time*long+8*drape,
-                         7+(98 if long else 51)*time-(17*offset+5*long*(1-offset**2))*time**3)
+                         -2+time*(83 if long else 4)+(4+3*drape)*sin(offset*4+time*2)-6*offset*time*long+8*drape+lift,
+                         7+drop*time-(17*offset+5*long*(1-offset**2))*time**3)
         sheet('缎带 · 垂尾',pink,24,24,tail,False,1.6)
         for edge in (0,1):
             stroke('绸边',lining,[tail(index/32,edge) for index in range(33)],.9)
         stroke('绸边',lining,[tail(1,index/32) for index in range(33)],.9)
-    gem('蝴蝶结心',rose,center,(12*scale,13*scale,14*scale))
+    def knot(time, around):
+        x = 2*time-1
+        roll = 1-.22*x**6+.06*cos(2*pi*x)
+        return local(10*x,1+13*roll*cos(tau*around),-facing*13*roll*sin(tau*around))
+    gem('结心内衬',rose,center,(10*scale,10*scale,10*scale))
+    sheet('蝴蝶结心',pink,24,40,knot,True,1)
 
 
 section('03 · 樱花冠与发带')
-def crown(angle):
-    return 94*sin(angle), 61*cos(angle), 61+44*(1-cos(angle))
-stroke('金冠',gold,[crown(angle) for angle in np.linspace(-1.37,1.37,90)],4)
+def crown(x):
+    return Vector((x,31-.0043*x*x,53+.0037*x*x))
+
+
+def crown_flower(center, radius, mat, main=False):
+    # One solid blossom with a setting on either face of the hairband.
+    turn = Matrix.Rotation(-center.x*.009,3,'Z')
+    for index in range(5):
+        angle = index*tau/5
+        outward = turn @ Vector((sin(angle),0,-cos(angle)))
+        across = turn @ Vector((cos(angle),0,sin(angle)))
+        normal = turn @ Vector((0,1,0))
+        def petal(time, around):
+            a = tau*around
+            width = sin(pi*time)**.61*(.26+.22*time)
+            span = width*sin(a)
+            length = time-.115*time**3*exp(-(span/.09)**2)
+            relief = .64*width*cos(a)*(.78+.22*sin(a)**2)
+            return center+radius*(outward*length-across*span+normal*relief)
+        blossom = sheet('八重樱 · 花瓣',mat,20,24,petal)
+        # Collapse the two pole rings after painting the regular grid.
+        bm = bmesh.new()
+        bm.from_mesh(blossom.data)
+        bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-6)
+        bm.to_mesh(blossom.data)
+        bm.free()
+        if main:
+            edge = [petal(t,.25) for t in np.linspace(0,1,32,endpoint=False)]
+            edge += [petal(t,.75) for t in np.linspace(1,0,32,endpoint=False)]
+            stroke('花瓣金边',gold,edge,.74,True)
+    gem('花蕊',gold,center,(radius*.21,)*3)
+    if main:
+        for facing in (-1,1):
+            star(center+Vector((0,facing*7,0)),14,facing)
+
+
+stroke('金冠',gold,[crown(x) for x in np.linspace(-90,90,90)],3.5)
+crown_flower(Vector((0,31,34)),33,petal_white,True)
 for sign in (-1,1):
-    bow((sign*109,22,288),.99)
-    bow((sign*110,-104,291),.95,-1)
-    lathe('束发绸带',rose,[(282,19,35,sign*107,-40),(286,22,39,sign*107,-40),(292,22,39,sign*107,-40),(296,19,36,sign*107,-40)])
-    for index in range(1,9):
-        angle = sign*index*.145
-        center = Vector(crown(angle))
-        gem('珍珠',cream,center,(5,5,5))
-        if index in (3,5,7):
-            flower(center+Vector((0,5,-5)), 14 if index==5 else 10, lining if index==3 else cream,angle*.54)
-        if index in (3,6,8):
-            lock('金叶',gold,[(*center,1),(*(center+Vector((sign*6,1,-11))),6),(*(center+Vector((sign*14,1,-20))),.2)],.32)
-for sign in (-1,1):
-    stroke('花冠拱托',gold,[(sign*24*sin(pi*time),60-71*time,61-8*sin(pi*time)-8*time) for time in np.linspace(0,1,36)],2.4)
-    lock('冠心托叶',gold,[(0,52,64,2),(sign*19,49,49,6),(sign*34,41,36,.2)],.42)
-gem('花托',gold,(0,51,48),(13,9,14))
-flower((0,57,43),34,petal_white,0,.32)
-star((0,68,40),15)
+    for facing in (-1,1):
+        bow((sign*111,-54+facing*62,289),.98,facing)
+    def side_knot(time, around):
+        x = 2*time-1
+        r = 13*(1-.22*x**6+.06*cos(2*pi*x))
+        return (sign*(154+r*cos(tau*around)),-54-12*x,289-sign*r*sin(tau*around)-2*x)
+    sheet('蝴蝶结心',pink,24,40,side_knot,True,1)
+    def side_tail(t, across):
+        u = 2*across-1
+        return (sign*(154+11*t+4*sin(4*u+t)), -54+22*t+(8+9*t)*u,
+                295+42*t-12*u*t**3)
+    sheet('缎带 · 垂尾',pink,24,24,side_tail,False,1.6)
+    stroke('绸边',lining,[side_tail(1,i/32) for i in range(33)],.85)
+    lathe('束发绸带',rose,[(282,32,55,sign*120,-54),(286,36,60,sign*120,-54),
+                           (292,36,60,sign*120,-54),(296,32,55,sign*120,-54)])
+    for x in (22,30,41,60,78,86):
+        gem('珍珠',cream,crown(sign*x),(4,4,4))
+    for x, size, color in ((34,9,lining),(50,13,petal_white),(67,10,lining),(81,8,petal_white)):
+        crown_flower(crown(sign*x)-Vector((0,0,size*.65)),size,color)
+    for x, length in ((26,26),(53,21),(73,17)):
+        base = crown(sign*x)
+        lock('金叶',gold,[(*base,1),(*(base+Vector((sign*7,0,-length*.6))),6),
+                          (*(base+Vector((sign*16,0,-length))),.2)],.44)
+
 section('04 · 身体与手部')
 lathe('颈肩',skin,[(265,20,21,0,4),(310,20,21,0,4),(320,26,27,0,3),(334,73,42,0,0),(360,70,44,0,0)])
 for sign in (-1,1):
