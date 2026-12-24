@@ -4,6 +4,7 @@ dist/
 coverage/
 .DS_Store
 *.log
+*.blend1
 .env*
 !.env.example
 # WeCode generated runtime files

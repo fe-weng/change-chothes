@@ -2,7 +2,7 @@
 
 **成品目标已确认：主游戏换成樱花公主，并保留现有换装、动作、任务、拍照和离线。** 这不是再做一个 `/sakura.html` 演示页。P1.13 是新角色的造型底稿，不是美术定稿。暂停卷发、蝴蝶结等局部精修，除明显显示错误外不再单独打磨。保留已认可的后脑发流与服饰局部光影。旧 GLB、根目录 PNG 和主游戏程序化角色始终可回退。
 
-下一会话从 **第 1 步：让公主能换衣服** 开始。不要先替换主游戏，也不要先做完整衣橱批量迁移。
+第 1 步换装预览已交出：`/sakura-dress.html`。主游戏仍是程序化角色。不要先替换主游戏，也不要先做完整衣橱批量迁移。第 2 步再做动作和蒙皮。
 
 ## 从这里开始
 
@@ -10,6 +10,7 @@
 2. 造型对照看 [C 版正侧背原画](../sakura-princess-c-turnaround-02.png)、[P1.13 四视图](../assets/blender/p1.13/review.png) 和 [P1.13 可编辑工程](../assets/blender/p1.13/sakura-c.blend)。[风格对比图](../sakura-princess-styles-01.png) 只参考最右侧 C。
 3. `npm run dev` 后按终端实际端口访问：
    - `/sakura.html`：P1.13 静态对照，旧版用「旧版回退」或 `?asset=legacy`
+   - `/sakura-dress.html`：第 1 步换装预览，同一角色反复换装
    - `/?autostart=1`：主游戏，仍是程序化角色
 4. 两个网页入口都无需安装 Blender。制作新资产时才用 Blender 5.3.1。
 
@@ -20,8 +21,8 @@
 当前缺口：
 
 - 主游戏能玩，但是旧娃娃。
-- 樱花公主能站着看、眨眼、拿花，但不能换衣，不能做动作，也还没进主游戏。
-- 现在的 P1.13 网页模型是一整尊站姿展示模。导出后只有 Face / Hair / CrownAndBows / Body / Bodice / Skirt / ShoesAndSocks。身体只有颈肩、手臂、腿，没有胸腰臀。直接替换主游戏会看起来像新角色，但衣橱一点就会坏。
+- 樱花公主已能在独立预览里换装，但不能做动作，也还没进主游戏。
+- P1.13 网页模型仍是一整尊站姿展示模，只用于静态对照。换装资产在 `assets/preview/wardrobe/sakura-dress.glb`。
 
 ## 推进顺序
 
@@ -31,11 +32,13 @@
 
 从已提交的 P1.13 工程另存工作副本，不运行 `sakura.py` 重建。建议按需使用 `blender-clothing`、`blender-export-pipelines`、`blender-asset-qa`。
 
-- [ ] 拆分身体、头发、头饰、裙装、鞋和手持物。补上衣服挡住的胸腰臀，保证脱衣后不缺面。
-- [ ] 先约定挂点和预留骨骼名，这一步不做蒙皮权重。建议节点：`Body` `Face` `Hair` `Headwear` `DressSakura` `DressAlt` `Shoes`；挂点：`HairMount` `HeadwearMount` `DressMount` `ShoesMount` `HandMount`；预留骨骼：`hips` `torso` `head` `leftArm` `rightArm` `leftElbow` `rightElbow` `leftLeg` `rightLeg` `handR`。
-- [ ] 现有 `FabricAO` 是按当前穿戴姿态烘进去的静态颜色。拆件后必须处理残留投影，脱掉蝴蝶结或换裙时，皮肤和衬裙上不能留着旧影子。
-- [ ] 默认樱花裙能脱能穿。再做第二套能穿上身的衣服，用来证明换装成立；这套衣服要能穿，不要求先做完整美术。
-- [ ] 在独立预览里先跑通两套裙来回切换并还原，再验证换发、换鞋和花束穿脱。花束改挂到 `HandMount`。同一角色反复换装，不整人替换，不靠刷新页面。
+- [x] 拆分身体、头发、头饰、裙装、鞋和手持物。补上衣服挡住的胸腰臀，保证脱衣后不缺面。
+- [x] 先约定挂点和预留骨骼名，这一步不做蒙皮权重。建议节点：`Body` `Face` `Hair` `Headwear` `DressSakura` `DressAlt` `Shoes`；挂点：`HairMount` `HeadwearMount` `DressMount` `ShoesMount` `HandMount`；预留骨骼：`hips` `torso` `head` `leftArm` `rightArm` `leftElbow` `rightElbow` `leftLeg` `rightLeg` `handR`。
+- [x] 现有 `FabricAO` 是按当前穿戴姿态烘进去的静态颜色。拆件后必须处理残留投影，脱掉蝴蝶结或换裙时，皮肤和衬裙上不能留着旧影子。
+- [x] 默认樱花裙能脱能穿。再做第二套能穿上身的衣服，用来证明换装成立；这套衣服要能穿，不要求先做完整美术。
+- [x] 在独立预览里先跑通两套裙来回切换并还原，再验证换发、换鞋和花束穿脱。花束改挂到 `HandMount`。同一角色反复换装，不整人替换，不靠刷新页面。
+
+工作副本：`assets/blender/wardrobe/sakura-c.blend`。准备脚本 `scripts/blender/prepare_wardrobe.py`，导出脚本 `scripts/blender/export_wardrobe.py`。第二套是薄荷试穿裙，另有短发和便鞋，只证明能穿。验收页：`/sakura-dress.html`。
 
 **通过条件**：同一角色可反复换装并还原，无明显穿模、缺面或残留投影。P2 的旧版回退继续保留。
 

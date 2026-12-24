@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>樱花公主 · 换装预览</title>
+    <link rel="icon" href="/icon.svg" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 100dvh; display: flex; flex-direction: column; color: #713f54; background: #fff9f6; font: 16px system-ui, sans-serif; }
+      header, nav { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 10px; }
+      h1 { font-size: 19px; margin: 0 auto 0 6px; }
+      button { background: white; color: inherit; border: 1px solid #efc6cf; border-radius: 23px; padding: 0 16px; min-height: 44px; font: inherit; cursor: pointer; }
+      button[aria-pressed=true] { color: white; background: #ae4969; border-color: #ae4969; }
+      button:disabled { opacity: .55; cursor: default; }
+      main { flex: 1; min-height: 0; display: flex; }
+      section { position: relative; flex: 1; min-width: 0; background: #def3ea; }
+      canvas { display: block; position: absolute; width: 100%; height: 100%; }
+      span, output, #status { position: absolute; padding: 5px 12px; background: #ffffffcb; border-radius: 16px; top: 10px; left: 10px; font-size: 14px; pointer-events: none; }
+      output { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+      #status { top: auto; bottom: 10px; }
+      @media (max-width: 550px) { button { padding: 0 12px; } span, #status { font-size: 12px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>樱花公主 · 换装</h1>
+      <button data-dress="sakura" aria-pressed="true">樱花裙</button>
+      <button data-dress="alt" aria-pressed="false">薄荷裙</button>
+      <button data-dress="none" aria-pressed="false">脱掉裙子</button>
+      <button data-hair="default" aria-pressed="true">双马尾</button>
+      <button data-hair="alt" aria-pressed="false">短发</button>
+      <button data-hair="none" aria-pressed="false">去掉头发</button>
+      <button id="headwear" aria-pressed="true">花冠</button>
+      <button data-shoes="default" aria-pressed="true">玛丽珍</button>
+      <button data-shoes="alt" aria-pressed="false">便鞋</button>
+      <button data-shoes="none" aria-pressed="false">脱掉鞋子</button>
+      <button id="flower" aria-pressed="false">花束</button>
+      <button id="restore">还原默认</button>
+      <button id="blink" disabled>眨眼</button>
+    </header>
+    <main>
+      <section id="stage">
+        <canvas aria-label="拖动旋转，双指或滚轮缩放" data-testid="sakura-dress-canvas"></canvas>
+        <span>同一角色 · 反复换装</span>
+        <p id="status">当前：樱花裙 · 双马尾 · 花冠 · 玛丽珍 · 空手</p>
+        <output>正在打开模型…</output>
+      </section>
+    </main>
+    <nav aria-label="切换视角">
+      <button data-view="front" aria-pressed="true">正面</button>
+      <button data-view="side">侧面</button>
+      <button data-view="back">背面</button>
+      <button data-view="face">特写</button>
+    </nav>
+    <script type="module" src="/src/preview/sakuraDress.ts"></script>
+  </body>
+</html>

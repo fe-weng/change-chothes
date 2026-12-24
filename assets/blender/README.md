@@ -1,6 +1,6 @@
 # 樱花公主 C · Blender 静态样板
 
-**当前任务**：从已提交的 [P1.13 工程](p1.13/sakura-c.blend) 另存工作副本，先让公主能换衣服。不要运行 `sakura.py` 重建 P1.13，也不要继续局部美术精修。造型对照看[候选四视图](p1.13/review.png)。**核对网页**：`/sakura.html` 默认使用 P1.13 同版 GLB 与本目录原片；旧网页对照仍看[根目录四视图](review.png)和[根目录工程](sakura-c.blend)。两套文件不会自动同步。成品目标和迁移顺序见[项目交接](../../docs/HANDOFF.md)。
+**当前任务**：第 1 步换装预览已可用。工作副本是 [wardrobe/sakura-c.blend](wardrobe/sakura-c.blend)，不要运行 `sakura.py` 重建 P1.13，也不要继续局部美术精修。造型对照看[候选四视图](p1.13/review.png)。**核对网页**：`/sakura-dress.html` 验证换装；`/sakura.html` 仍默认使用 P1.13 同版 GLB 与本目录原片；旧网页对照仍看[根目录四视图](review.png)和[根目录工程](sakura-c.blend)。成品目标和迁移顺序见[项目交接](../../docs/HANDOFF.md)。
 
 用 Blender 5.3.1 打开对应工程，默认相机为正面。切到渲染视图或按 F12 查看材质与灯光。面部彩绘已打包，眼睛和嘴是贴图，不是独立表情控制器。身体、头发、花冠、服装和鞋袜分集合编辑。现有网页 GLB 是静态预览，尚未绑定骨骼或完成游戏拓扑优化。
 
@@ -63,6 +63,17 @@ npm run dev
 ```
 
 输出 `assets/preview/p1.13/sakura-c.glb` 和 `export-report.json`，记录源文件、体积、网格、三角面、材质数和最低点。导出脚本按集合编号 `01`～`07` 合并网格，对部分部件减面，按 0.4 倍缩放并转换为 Y 向上，使用 Meshopt 压缩。它不会回写 `.blend`。在开发服务器打开 `/sakura.html` 对照各视角；只查看已有预览时可跳过导出命令。现有合并、减面和静态阴影只用于展示，不能直接当作换装资产。
+
+## 第 1 步换装工作副本
+
+从 P1.13 另存 `assets/blender/wardrobe/sakura-c.blend` 后：
+
+```sh
+"$BLENDER" -b assets/blender/wardrobe/sakura-c.blend --python-exit-code 1 -P scripts/blender/prepare_wardrobe.py
+"$BLENDER" -b assets/blender/wardrobe/sakura-c.blend --python-exit-code 1 -P scripts/blender/export_wardrobe.py
+```
+
+输出 `assets/preview/wardrobe/sakura-dress.glb`。开发服务器打开 `/sakura-dress.html`。不要覆盖 P1.13 或旧版 GLB。
 
 ### 导出时的顶点色与材质
 

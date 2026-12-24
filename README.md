@@ -10,10 +10,11 @@
 
 P1.13 工程与渲染图已提交。制作步骤见 [Blender 说明](assets/blender/README.md)。
 
-运行 `npm run dev` 后可打开两个入口，均无需安装 Blender：
+运行 `npm run dev` 后可打开这些入口，均无需安装 Blender：
 
 - `/?autostart=1`：主游戏，使用支持换装和动作的程序化角色。
 - `/sakura.html`：开发用独立预览，默认同版对照 [P1.13 GLB](assets/preview/p1.13/sakura-c.glb) 与 [P1.13 原片](assets/blender/p1.13/front.png)；`/sakura.html?asset=legacy` 回退到[旧静态 GLB](assets/preview/sakura-c.glb) 和根目录渲染图。该页不包含完整换装，也不随主游戏发布。
+- `/sakura-dress.html`：第 1 步换装预览。同一角色可切换樱花裙 / 薄荷裙、短发、便鞋和花束，不替换主游戏。
 
 ## 核心功能
 
