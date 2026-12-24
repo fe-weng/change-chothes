@@ -6,7 +6,7 @@
 
 ## 美术升级进度
 
-**当前任务：验收樱花公主 C 版 P2 网页对照。** `/sakura.html` 默认展示 P1.13 同版 GLB 与原片，可用「旧版回退」对照旧预览。P1.13 仍是技术验证基线，整体造型未定稿。评审清单和后续任务见[项目交接](docs/HANDOFF.md)。
+**当前任务：把主游戏做成可换装、可动作的樱花公主，并保留任务、拍照和离线。** `/sakura.html` 仍可用于 P1.13 静态对照和旧版回退。下一步先让公主能换衣服，再接入动作和主游戏。完整顺序见[项目交接](docs/HANDOFF.md)。
 
 P1.13 工程与渲染图已提交。制作步骤见 [Blender 说明](assets/blender/README.md)。
 
@@ -73,7 +73,7 @@ npm run build
 ```text
 ├── AGENTS.md                 # 给 AI 开发者的架构约定、3D 建模坐标规范与扩展手册
 ├── docs/ARCHITECTURE.md      # 完整数据结构、衣橱全量清单、渲染管线与存储说明
-├── docs/HANDOFF.md           # 樱花公主评审清单、迁移顺序与验收条件
+├── docs/HANDOFF.md           # 樱花公主成品目标、迁移顺序与验收条件
 ├── assets/blender/           # 根目录工程与渲染图，另有本地分版候选
 ├── assets/preview/           # 网页静态 GLB 与历史光影对照图
 ├── scripts/blender/          # 建模、拼图与导出脚本

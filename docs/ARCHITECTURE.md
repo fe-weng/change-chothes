@@ -2,7 +2,7 @@
 
 本文档描述主游戏的 React + Three.js 程序化版本。单品及任务以 `src/game/catalog.ts` 为准。
 
-樱花公主目前有独立的 Blender 评审样板和网页预览，均未替换主游戏角色。资源来源见第 3.4 节，迁移顺序和验收条件见[项目交接](HANDOFF.md)。
+樱花公主目前有独立的 Blender 评审样板和网页预览，均未替换主游戏角色。成品目标是主游戏改用樱花公主，并保留换装、动作、任务、拍照和离线。资源来源见第 3.4 节，迁移顺序和验收条件见[项目交接](HANDOFF.md)。
 
 ---
 
@@ -129,7 +129,7 @@
 - **Blender 评审**：[制作脚本](../scripts/blender/sakura.py) 和 [拼图脚本](../scripts/blender/review.py) 使用 `--study` 时写入 `assets/blender/p1.13/`，与 P1.12 同角度对照。网页预览读取该目录中的正、侧、背、特写原片。
 - **网页模型**：[sakura.html](../sakura.html) 由 [src/preview/sakura.ts](../src/preview/sakura.ts) 初始化，通过 `GLTFLoader` 和 `MeshoptDecoder` 默认加载 [P1.13 GLB](../assets/preview/p1.13/sakura-c.glb)，再按材质名调整实时效果。`?asset=legacy` 回退到 [旧静态 GLB](../assets/preview/sakura-c.glb)。[导出脚本](../scripts/blender/export.py) 默认仍接受 `assets/blender/sakura-c.blend`；加 `-- --version p1.13` 时从分版工程独立写出预览 GLB。生成候选工程不会自动更新 GLB。
 - **对照原片**：默认从 `/assets/blender/p1.13/${view}.png` 读取 `front`、`side`、`back` 或 `face`；旧版回退读取 `/assets/blender/${view}.png`。PNG 和 GLB 分别生成；比对材质与灯光前，需确认两者来自同一版工程。详见 [Blender 制作与导出说明](../assets/blender/README.md)。
-- **预览交互**：花束以花茎握点挂在当前静态皮肤网格的掌心位置；眨眼在脸部材质内按原贴图 UV 绘制眼睑和睫毛。两者只作用于实时模型，原片不动。预览不使用主游戏的 `DollRig`、衣橱状态或存档；更换模型时需复核手掌坐标、材质名和脸部 UV，绑定后需改用手骨挂点。
+- **预览交互**：花束以花茎握点挂在当前静态皮肤网格的掌心位置；眨眼在脸部材质内按原贴图 UV 绘制眼睑和睫毛。两者只作用于实时模型，原片不动。预览不使用主游戏的 `DollRig`、衣橱状态或存档。当前展示 GLB 不能直接换装；下一步要拆件并补上衣服遮挡下的身体，详见[项目交接](HANDOFF.md)。绑定后花束需改用手骨挂点。
 
 ---
 
