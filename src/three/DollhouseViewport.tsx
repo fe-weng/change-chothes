@@ -3,8 +3,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { DollOutfit, DollPoseId, SceneThemeId } from '../game/types';
+import { resolveProceduralFallbackOutfit } from '../game/sakuraWardrobe';
 import { applyOutfitToRig, createDollRig, type DollRig } from './dollBuilder';
 import { createDollhouseStage, type StageBundle } from './sceneStage';
+import { loadSakuraCharacter, type SakuraCharacter } from './sakuraCharacter';
+
+export type CharacterMode = 'sakura' | 'procedural';
 
 export interface DollhouseViewportHandle {
   triggerCelebrationBurst: (pose?: DollPoseId) => void;
@@ -17,6 +21,7 @@ interface DollhouseViewportProps {
   sceneTheme: SceneThemeId;
   activePose: DollPoseId;
   onDollTapped?: () => void;
+  onCharacterMode?: (mode: CharacterMode) => void;
 }
 
 const CONFETTI_COUNT = 56;
@@ -39,25 +44,28 @@ interface ParticleState {
 }
 
 export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseViewportProps>(
-  function DollhouseViewport({ outfit, sceneTheme, activePose, onDollTapped }, ref) {
+  function DollhouseViewport({ outfit, sceneTheme, activePose, onDollTapped, onCharacterMode }, ref) {
     const mountRef = useRef<HTMLDivElement | null>(null);
     const outfitRef = useRef(outfit);
     const themeRef = useRef(sceneTheme);
     const poseRef = useRef<DollPoseId>(activePose);
     const poseTimerRef = useRef(0);
     const onTappedRef = useRef(onDollTapped);
+    const onCharacterModeRef = useRef(onCharacterMode);
 
     outfitRef.current = outfit;
     themeRef.current = sceneTheme;
     poseRef.current = activePose;
     onTappedRef.current = onDollTapped;
+    onCharacterModeRef.current = onCharacterMode;
 
     const internalsRef = useRef<{
       renderer: THREE.WebGLRenderer;
       scene: THREE.Scene;
       camera: THREE.PerspectiveCamera;
       controls: OrbitControls;
-      rig: DollRig;
+      rig: DollRig | null;
+      sakura: SakuraCharacter | null;
       stage: StageBundle;
       maxAnisotropy: number;
       triggerBurst: (pose?: DollPoseId) => void;
@@ -92,8 +100,13 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
     useEffect(() => {
       const inst = internalsRef.current;
       if (!inst) return;
-      applyOutfitToRig(inst.rig, outfit, inst.maxAnisotropy);
-      inst.rig.root.scale.set(1.04, 0.96, 1.04);
+      if (inst.sakura) {
+        inst.sakura.applyOutfit(outfit);
+        inst.sakura.root.scale.set(1.04, 0.96, 1.04);
+      } else if (inst.rig) {
+        applyOutfitToRig(inst.rig, resolveProceduralFallbackOutfit(outfit), inst.maxAnisotropy);
+        inst.rig.root.scale.set(1.04, 0.96, 1.04);
+      }
     }, [outfit]);
 
     // Sync scene theme updates
@@ -201,8 +214,8 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
       scene.add(stage.group);
       stage.applyTheme(themeRef.current, scene);
 
-      const rig = createDollRig(outfitRef.current, maxAnisotropy);
-      scene.add(rig.root);
+      let rig: DollRig | null = null;
+      let sakura: SakuraCharacter | null = null;
 
       // Pooled 3D confetti InstancedMesh (zero GC)
       const confettiGeo = new THREE.BoxGeometry(0.08, 0.08, 0.015);
@@ -269,6 +282,7 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
         camera,
         controls,
         rig,
+        sakura,
         stage,
         maxAnisotropy,
         triggerBurst,
@@ -295,7 +309,7 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
         _pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         _pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(_pointer, camera);
-        const hits = raycaster.intersectObjects(rig.hitMeshes, false);
+        const hits = raycaster.intersectObjects(sakura?.hitMeshes ?? rig?.hitMeshes ?? [], false);
         if (hits.length > 0) {
           const quickPoses: DollPoseId[] = ['wave', 'twirl', 'jump', 'dance'];
           const nextPose = quickPoses[Math.floor(Math.random() * quickPoses.length)];
@@ -362,10 +376,12 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
         lastTime = now;
         elapsed += dt;
 
-        // Recover elastic dress-change squash-and-stretch smoothly
-        rig.root.scale.x = THREE.MathUtils.damp(rig.root.scale.x, 1, 10, dt);
-        rig.root.scale.y = THREE.MathUtils.damp(rig.root.scale.y, 1, 10, dt);
-        rig.root.scale.z = THREE.MathUtils.damp(rig.root.scale.z, 1, 10, dt);
+        const actorRoot = sakura?.root ?? rig?.root;
+        if (actorRoot) {
+          actorRoot.scale.x = THREE.MathUtils.damp(actorRoot.scale.x, 1, 10, dt);
+          actorRoot.scale.y = THREE.MathUtils.damp(actorRoot.scale.y, 1, 10, dt);
+          actorRoot.scale.z = THREE.MathUtils.damp(actorRoot.scale.z, 1, 10, dt);
+        }
 
         if (poseTimerRef.current > 0) {
           poseTimerRef.current = Math.max(0, poseTimerRef.current - dt);
@@ -375,6 +391,9 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
         }
 
         const p = poseRef.current;
+        if (sakura) {
+          sakura.update(elapsed, p);
+        } else if (rig) {
         // Graceful anime fashion-doll idle posture
         let rootY = Math.sin(elapsed * 2.1) * 0.01;
         let rootRotY = 0.08 + Math.sin(elapsed * 0.75) * 0.06;
@@ -439,6 +458,7 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
         rig.rightElbowPivot.rotation.x = THREE.MathUtils.damp(rig.rightElbowPivot.rotation.x, rightElbowX, 10, dt);
         rig.leftLegPivot.rotation.x = THREE.MathUtils.damp(rig.leftLegPivot.rotation.x, leftLegX, 10, dt);
         rig.rightLegPivot.rotation.x = THREE.MathUtils.damp(rig.rightLegPivot.rotation.x, rightLegX, 10, dt);
+        }
 
         // Update pooled confetti particles
         let anyParticleUpdated = false;
@@ -479,6 +499,34 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
         }
       };
 
+      const mountCharacter = async () => {
+        const forceFallback = new URLSearchParams(window.location.search).get('sakuraFallback') === '1';
+        if (!forceFallback) {
+          try {
+            const loaded = await loadSakuraCharacter(outfitRef.current, !isSoftwareGl);
+            if (disposed) {
+              loaded.dispose();
+              return;
+            }
+            sakura = loaded;
+            loaded.applyOutfit(outfitRef.current);
+            scene.add(loaded.root);
+            if (internalsRef.current) internalsRef.current.sakura = loaded;
+            onCharacterModeRef.current?.('sakura');
+            return;
+          } catch (error) {
+            console.error('[sakura] 模型加载失败，回到程序化角色', error);
+          }
+        }
+        if (disposed) return;
+        const fallback = createDollRig(resolveProceduralFallbackOutfit(outfitRef.current), maxAnisotropy);
+        rig = fallback;
+        scene.add(fallback.root);
+        if (internalsRef.current) internalsRef.current.rig = fallback;
+        onCharacterModeRef.current?.('procedural');
+      };
+      void mountCharacter();
+
       if (isSoftwareGl) {
         renderer.render(scene, camera);
         afterDraw(tick);
@@ -497,6 +545,7 @@ export const DollhouseViewport = forwardRef<DollhouseViewportHandle, DollhouseVi
         confettiGeo.dispose();
         confettiMat.dispose();
         renderer.dispose();
+        sakura?.dispose();
         internalsRef.current = null;
       };
     }, []);

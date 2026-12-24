@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_OUTFIT, ITEM_CATALOG_MAP, MISSIONS } from './catalog';
 import {
+  isSakuraWearable,
+  resolveProceduralFallbackOutfit,
+  resolveSakuraDisplayOutfit,
+} from './sakuraWardrobe';
+import {
   addSavedPostcard,
   completeMissionReward,
   createInitialProgress,
@@ -108,4 +113,58 @@ test('color, pattern, postcard sticker, and randomization behave deterministical
   assert.equal(ITEM_CATALOG_MAP[rand.hair]?.isHidden ?? false, false);
   assert.equal(ITEM_CATALOG_MAP[rand.headwear]?.isHidden ?? false, false);
   assert.equal(ITEM_CATALOG_MAP[rand.shoes]?.isHidden ?? false, false);
+
+  const sakuraRand = randomizeOutfit([], rng, 'sakura');
+  for (const id of [sakuraRand.hair, sakuraRand.headwear, sakuraRand.dress, sakuraRand.shoes, sakuraRand.hand]) {
+    assert.equal(isSakuraWearable(id), true);
+  }
+  assert.equal(sakuraRand.back, 'back-none');
+});
+
+test('sakura display keeps saved ids and only substitutes clothes the model can wear', () => {
+  const saved = {
+    ...DEFAULT_OUTFIT,
+    hair: 'hair-princess',
+    headwear: 'head-strawhat',
+    dress: 'dress-raincoat',
+    shoes: 'shoe-rainboot',
+    back: 'back-jetpack',
+    hand: 'hand-wand',
+  };
+  const shown = resolveSakuraDisplayOutfit(saved);
+  assert.equal(shown.hair, 'hair-pigtails');
+  assert.equal(shown.headwear, 'head-sakura');
+  assert.equal(shown.dress, 'dress-sakura');
+  assert.equal(shown.shoes, 'shoe-maryjane');
+  assert.equal(shown.back, 'back-none');
+  assert.equal(shown.hand, 'hand-none');
+  assert.equal(saved.dress, 'dress-raincoat');
+
+  const worn = resolveSakuraDisplayOutfit({
+    ...saved,
+    hair: 'hair-bob',
+    headwear: 'head-none',
+    dress: 'dress-mint',
+    shoes: 'shoe-plain',
+    hand: 'hand-bouquet',
+  });
+  assert.equal(worn.hair, 'hair-bob');
+  assert.equal(worn.headwear, 'head-none');
+  assert.equal(worn.dress, 'dress-mint');
+  assert.equal(worn.shoes, 'shoe-plain');
+  assert.equal(worn.hand, 'hand-bouquet');
+});
+
+test('procedural fallback maps sakura-only ids without rewriting the save', () => {
+  const saved = {
+    ...DEFAULT_OUTFIT,
+    dress: 'dress-mint',
+    headwear: 'head-sakura',
+    shoes: 'shoe-plain',
+  };
+  const shown = resolveProceduralFallbackOutfit(saved);
+  assert.equal(shown.dress, 'dress-pinafore');
+  assert.equal(shown.headwear, 'head-bow');
+  assert.equal(shown.shoes, 'shoe-sandal');
+  assert.equal(saved.dress, 'dress-mint');
 });

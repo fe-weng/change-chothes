@@ -12,6 +12,7 @@ interface CollectionModalProps {
   unlockedItemIds: string[];
   onUnlockAndEquip: (item: WardrobeItem) => void;
   onEquipHidden: (item: WardrobeItem) => void;
+  hiddenItemIds?: readonly string[];
 }
 
 export const CollectionModal: React.FC<CollectionModalProps> = ({
@@ -23,6 +24,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
   unlockedItemIds,
   onUnlockAndEquip,
   onEquipHidden,
+  hiddenItemIds,
 }) => {
   const [tab, setTab] = useState<'stickers' | 'hidden'>(initialTab);
 
@@ -34,7 +36,9 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
 
   if (!isOpen) return null;
 
-  const hiddenItems = WARDROBE_ITEMS.filter((i) => i.isHidden);
+  const hiddenItems = WARDROBE_ITEMS.filter((i) =>
+    i.isHidden && (hiddenItemIds === undefined || hiddenItemIds.includes(i.id))
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2D1D25]/60 p-4">
@@ -117,6 +121,10 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
                 );
               })}
             </div>
+          ) : hiddenItems.length === 0 ? (
+            <p className="px-2 py-8 text-center text-sm font-bold text-[#7A626D]">
+              隐藏款稍后会回到衣橱里，已经解锁的记录都会保留。
+            </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
               {hiddenItems.map((item) => {

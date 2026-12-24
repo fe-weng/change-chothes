@@ -24,6 +24,7 @@ import {
   MISSIONS,
   SCENE_THEMES,
   STICKERS,
+  WARDROBE_CATEGORIES,
 } from './game/catalog';
 import type {
   ClothingSlot,
@@ -56,7 +57,14 @@ import {
 } from './game/wardrobeLogic';
 import { OfflineIndicator } from './pwa/OfflineIndicator';
 import { PWAInstallButton } from './pwa/PWAInstallButton';
-import { DollhouseViewport, type DollhouseViewportHandle } from './three/DollhouseViewport';
+import {
+  isSakuraWearable,
+  resolveProceduralFallbackOutfit,
+  resolveSakuraDisplayOutfit,
+  SAKURA_CATEGORIES,
+  SAKURA_WEARABLE_IDS,
+} from './game/sakuraWardrobe';
+import { DollhouseViewport, type CharacterMode, type DollhouseViewportHandle } from './three/DollhouseViewport';
 import { soundFX } from './utils/soundEffects';
 
 export default function App() {
@@ -73,6 +81,7 @@ export default function App() {
   const [sceneTheme, setSceneTheme] = useState<SceneThemeId>(() => loadSavedScene());
   const [activeCategory, setActiveCategory] = useState<WardrobeCategory>('dress');
   const [activePose, setActivePose] = useState<DollPoseId>('idle');
+  const [characterMode, setCharacterMode] = useState<CharacterMode>('sakura');
   const [wardrobeHidden, setWardrobeHidden] = useState(false);
   const [isMuted, setIsMuted] = useState(() => soundFX.isMuted());
 
@@ -112,6 +121,12 @@ export default function App() {
     saveScene(sceneTheme);
   }, [sceneTheme]);
 
+  useEffect(() => {
+    if (characterMode !== 'procedural' && !SAKURA_CATEGORIES.includes(activeCategory)) {
+      setActiveCategory('dress');
+    }
+  }, [characterMode, activeCategory]);
+
   // Keyboard Enter/Space to start on Title Screen
   useEffect(() => {
     if (gameState !== 'title') return;
@@ -133,7 +148,13 @@ export default function App() {
     setGameState('playing');
   };
 
+  const sakuraMode = characterMode !== 'procedural';
+  const visibleOutfit = sakuraMode
+    ? resolveSakuraDisplayOutfit(outfit)
+    : resolveProceduralFallbackOutfit(outfit);
+
   const handleEquipItem = (item: WardrobeItem) => {
+    if (sakuraMode && !isSakuraWearable(item.id)) return;
     soundFX.playPop();
     setOutfit((prev) => equipClothingItem(prev, item, progress.unlockedItemIds));
   };
@@ -165,7 +186,7 @@ export default function App() {
 
   const handleRandomize = () => {
     soundFX.playMagicSparkle();
-    setOutfit(randomizeOutfit(progress.unlockedItemIds));
+    setOutfit(randomizeOutfit(progress.unlockedItemIds, Math.random, sakuraMode ? 'sakura' : 'full'));
     viewportRef.current?.triggerCelebrationBurst('twirl');
     showToast('魔法棒变身完成！');
   };
@@ -185,6 +206,7 @@ export default function App() {
   };
 
   const handleUnlockHiddenItem = (item: WardrobeItem) => {
+    if (sakuraMode && !isSakuraWearable(item.id)) return;
     const outcome = unlockHiddenItem(progress, item);
     if (!outcome.success) {
       showToast('星星还不够哦，先去做魔法心愿赚星星吧！');
@@ -203,7 +225,7 @@ export default function App() {
   };
 
   const handleCompleteMission = (mission: DressUpMission) => {
-    const evalRes = evaluateMission(mission, outfit, sceneTheme);
+    const evalRes = evaluateMission(mission, visibleOutfit, sceneTheme);
     if (!evalRes.passed) return;
 
     const outcome = completeMissionReward(progress, mission);
@@ -230,9 +252,9 @@ export default function App() {
     soundFX.playCameraShutter();
 
     const dressName =
-      outfit.dress !== 'dress-none'
-        ? ITEM_CATALOG_MAP[outfit.dress]?.name
-        : ITEM_CATALOG_MAP[outfit.top]?.name;
+      visibleOutfit.dress !== 'dress-none'
+        ? ITEM_CATALOG_MAP[visibleOutfit.dress]?.name
+        : ITEM_CATALOG_MAP[visibleOutfit.top]?.name;
     const title = dressName || '我的百变造型';
 
     const outcome = addSavedPostcard(progress, {
@@ -256,7 +278,7 @@ export default function App() {
     ? MISSIONS.find((m) => m.id === activeMissionId) ?? null
     : null;
   const activeMissionEval = activeMission
-    ? evaluateMission(activeMission, outfit, sceneTheme)
+    ? evaluateMission(activeMission, visibleOutfit, sceneTheme)
     : null;
 
   return (
@@ -269,6 +291,7 @@ export default function App() {
           sceneTheme={sceneTheme}
           activePose={activePose}
           onDollTapped={() => soundFX.playDollGiggle()}
+          onCharacterMode={setCharacterMode}
         />
 
         {/* Title Overlay */}
@@ -518,8 +541,11 @@ export default function App() {
               soundFX.playPop();
               setActiveCategory(cat);
             }}
-            outfit={outfit}
+            outfit={visibleOutfit}
             unlockedItemIds={progress.unlockedItemIds}
+            categories={sakuraMode ? WARDROBE_CATEGORIES.filter((cat) => SAKURA_CATEGORIES.includes(cat.id)) : undefined}
+            itemIds={sakuraMode ? SAKURA_WEARABLE_IDS : undefined}
+            showCustomization={!sakuraMode}
             starPoints={progress.starPoints}
             onEquipItem={handleEquipItem}
             onRequestUnlock={(item) => {
@@ -539,7 +565,7 @@ export default function App() {
       <MissionsModal
         isOpen={missionsOpen}
         onClose={() => setMissionsOpen(false)}
-        outfit={outfit}
+        outfit={visibleOutfit}
         sceneTheme={sceneTheme}
         completedMissionIds={progress.completedMissionIds}
         activeMissionId={activeMissionId}
@@ -564,6 +590,7 @@ export default function App() {
         unlockedStickerIds={progress.unlockedStickerIds}
         unlockedItemIds={progress.unlockedItemIds}
         onUnlockAndEquip={handleUnlockHiddenItem}
+        hiddenItemIds={sakuraMode ? [] : undefined}
         onEquipHidden={(item) => {
           handleEquipItem(item);
           setCollectionOpen(false);

@@ -9,6 +9,7 @@ import {
   SKIN_TONES,
   WARDROBE_ITEMS,
 } from './catalog';
+import { isSakuraWearable } from './sakuraWardrobe';
 import type {
   ClothingSlot,
   DollOutfit,
@@ -267,7 +268,8 @@ export function deleteSavedPostcard(progress: GameProgress, postcardId: string):
 
 export function randomizeOutfit(
   unlockedIds: string[],
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  mode: 'full' | 'sakura' = 'full'
 ): DollOutfit {
   const pick = <T,>(arr: T[]): T => arr[Math.floor(rng() * arr.length)];
   const available = (cat: ClothingSlot, allowNone = true) =>
@@ -275,10 +277,22 @@ export function randomizeOutfit(
       (i) =>
         i.category === cat &&
         isItemUnlocked(i, unlockedIds) &&
-        (allowNone || !i.id.endsWith('-none'))
+        (allowNone || !i.id.endsWith('-none')) &&
+        (mode === 'full' || isSakuraWearable(i.id))
     );
 
-  const useDress = rng() > 0.4;
+  const useDress = mode === 'sakura' || rng() > 0.4;
+  if (mode === 'sakura') {
+    return {
+      ...DEFAULT_OUTFIT,
+      hair: pick(available('hair', false)).id,
+      headwear: pick(available('headwear', true)).id,
+      dress: pick(available('dress', false)).id,
+      shoes: pick(available('shoes', false)).id,
+      back: 'back-none',
+      hand: pick(available('hand', true)).id,
+    };
+  }
   const dressItem = useDress
     ? pick(available('dress', false))
     : ITEM_CATALOG_MAP['dress-none'];

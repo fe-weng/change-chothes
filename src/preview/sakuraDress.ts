@@ -8,6 +8,7 @@ import wardrobeModelUrl from '../../assets/preview/wardrobe/sakura-dress.glb?url
 type DressId = 'sakura' | 'alt' | 'none';
 type HairId = 'default' | 'alt' | 'none';
 type ShoesId = 'default' | 'alt' | 'none';
+type PoseId = 'breath' | 'wave' | 'twirl' | 'jump';
 
 const clothingMaterials = new Set([
   '樱粉绸缎', '樱粉丝绸', '玫瑰缎带', '花瓣里衬', '香草蕾丝', '杏仁纱', '淡金绣线',
@@ -22,8 +23,11 @@ const flowerButton = document.querySelector<HTMLButtonElement>('#flower')!;
 const headwearButton = document.querySelector<HTMLButtonElement>('#headwear')!;
 const restoreButton = document.querySelector<HTMLButtonElement>('#restore')!;
 const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');
+const poses = document.querySelectorAll<HTMLButtonElement>('[data-pose]');
 const angles = { front: 0, side: Math.PI / 2, back: Math.PI, face: 0 };
 let view: keyof typeof angles = 'front';
+let pose: PoseId = 'breath';
+let poseStarted = 0;
 
 const outfit = {
   dress: 'sakura' as DressId,
@@ -132,6 +136,14 @@ function requireNode(root: THREE.Object3D, name: string) {
   return node;
 }
 
+function hasSkinnedMesh(root: THREE.Object3D) {
+  let found = false;
+  root.traverse(object => {
+    if (object instanceof THREE.SkinnedMesh) found = true;
+  });
+  return found;
+}
+
 function setPressed(selector: string, value: string) {
   document.querySelectorAll<HTMLButtonElement>(selector).forEach(button => {
     const key = selector.includes('dress') ? button.dataset.dress
@@ -147,7 +159,54 @@ function describeOutfit() {
   const shoes = outfit.shoes === 'default' ? '玛丽珍' : outfit.shoes === 'alt' ? '便鞋' : '未穿鞋子';
   const crown = outfit.headwear ? '花冠' : '无花冠';
   const hand = outfit.flower ? '花束' : '空手';
-  return `当前：${dress} · ${hair} · ${crown} · ${shoes} · ${hand}`;
+  const action = pose === 'breath' ? '呼吸' : pose === 'wave' ? '挥手' : pose === 'twirl' ? '转圈' : '跳跃';
+  return `当前：${dress} · ${hair} · ${crown} · ${shoes} · ${hand} · ${action}`;
+}
+
+const animatedBones = ['hips', 'torso', 'head', 'leftArm', 'rightArm', 'leftElbow', 'rightElbow'] as const;
+const worldX = new THREE.Vector3(1, 0, 0);
+const worldY = new THREE.Vector3(0, 1, 0);
+const worldZ = new THREE.Vector3(0, 0, 1);
+
+type BoneRest = {
+  position: THREE.Vector3;
+  quaternion: THREE.Quaternion;
+  scale: THREE.Vector3;
+};
+
+function requireBone(root: THREE.Object3D, name: string) {
+  const node = requireNode(root, name);
+  if (!(node instanceof THREE.Bone)) throw new Error(`节点 ${name} 不是骨骼`);
+  return node;
+}
+
+function captureRest(bones: Record<(typeof animatedBones)[number], THREE.Bone>) {
+  const rest = new Map<string, BoneRest>();
+  for (const name of animatedBones) {
+    const bone = bones[name];
+    rest.set(name, {
+      position: bone.position.clone(),
+      quaternion: bone.quaternion.clone(),
+      scale: bone.scale.clone(),
+    });
+  }
+  return rest;
+}
+
+function restoreRest(bones: Record<(typeof animatedBones)[number], THREE.Bone>, rest: Map<string, BoneRest>) {
+  for (const name of animatedBones) {
+    const bone = bones[name];
+    const saved = rest.get(name);
+    if (!saved) continue;
+    bone.position.copy(saved.position);
+    bone.quaternion.copy(saved.quaternion);
+    bone.scale.copy(saved.scale);
+  }
+}
+
+function rotateWorld(bone: THREE.Bone, axis: THREE.Vector3, angle: number) {
+  bone.updateWorldMatrix(true, false);
+  bone.rotateOnWorldAxis(axis, angle);
 }
 
 async function preview() {
@@ -235,9 +294,21 @@ async function preview() {
     shoes: requireNode(model.scene, 'Shoes'),
     shoesAlt: requireNode(model.scene, 'ShoesAlt'),
     handMount: requireNode(model.scene, 'HandMount'),
+    handR: requireBone(model.scene, 'handR'),
+    hips: requireBone(model.scene, 'hips'),
+    torso: requireBone(model.scene, 'torso'),
+    head: requireBone(model.scene, 'head'),
+    leftArm: requireBone(model.scene, 'leftArm'),
+    rightArm: requireBone(model.scene, 'rightArm'),
+    leftElbow: requireBone(model.scene, 'leftElbow'),
+    rightElbow: requireBone(model.scene, 'rightElbow'),
     body: requireNode(model.scene, 'Body'),
     face: requireNode(model.scene, 'Face'),
   };
+  if (!hasSkinnedMesh(nodes.body) || !hasSkinnedMesh(nodes.dressSakura) || !hasSkinnedMesh(nodes.hair)) {
+    throw new Error('换装模型还没有蒙皮');
+  }
+  const rest = captureRest(nodes);
 
   let blink: THREE.IUniform<number> | undefined;
   model.scene.traverse(object => {
@@ -250,8 +321,46 @@ async function preview() {
   });
 
   const flower = createFlowerAccessory();
-  nodes.handMount.add(flower);
+  nodes.handR.add(flower);
+  nodes.handR.updateWorldMatrix(true, false);
+  const palm = nodes.handMount.getWorldPosition(new THREE.Vector3());
+  flower.position.copy(nodes.handR.worldToLocal(palm));
+  flower.quaternion.copy(nodes.handR.getWorldQuaternion(new THREE.Quaternion()).invert());
   scene.add(model.scene);
+
+  function applyPose(now: number) {
+    restoreRest(nodes, rest);
+    const elapsed = now / 1000;
+    const breath = Math.sin(elapsed * 2.1);
+    nodes.torso.scale.set(1 + breath * 0.012, 1 + breath * 0.028, 1 + breath * 0.012);
+    nodes.head.position.y += breath * 0.004;
+    rotateWorld(nodes.head, worldZ, 0.03 + Math.sin(elapsed * 1.3) * 0.03);
+
+    if (pose === 'wave') {
+      const wave = Math.sin(elapsed * 10);
+      rotateWorld(nodes.rightArm, worldX, -0.42);
+      rotateWorld(nodes.rightArm, worldZ, 0.16);
+      rotateWorld(nodes.rightElbow, worldX, -1.18 + wave * 0.22);
+      rotateWorld(nodes.rightElbow, worldZ, wave * 0.28);
+      rotateWorld(nodes.head, worldZ, 0.12);
+    } else if (pose === 'twirl') {
+      rotateWorld(nodes.hips, worldY, elapsed * 5.2);
+      rotateWorld(nodes.leftArm, worldZ, -0.72);
+      rotateWorld(nodes.rightArm, worldZ, 0.72);
+      rotateWorld(nodes.leftElbow, worldX, -0.35);
+      rotateWorld(nodes.rightElbow, worldX, -0.35);
+    } else if (pose === 'jump') {
+      nodes.hips.position.y += Math.abs(Math.sin(elapsed * 5.5)) * 0.16;
+      rotateWorld(nodes.leftArm, worldZ, -0.85);
+      rotateWorld(nodes.rightArm, worldZ, 0.85);
+    }
+
+    if (pose !== 'breath' && now - poseStarted > (pose === 'jump' ? 2400 : 2200)) {
+      pose = 'breath';
+      poses.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pose === 'breath')));
+      status.textContent = describeOutfit();
+    }
+  }
 
   function applyOutfit() {
     nodes.dressSakura.visible = outfit.dress === 'sakura';
@@ -268,7 +377,6 @@ async function preview() {
     headwearButton.setAttribute('aria-pressed', String(outfit.headwear));
     flowerButton.setAttribute('aria-pressed', String(outfit.flower));
     status.textContent = describeOutfit();
-    render();
   }
 
   document.querySelectorAll<HTMLButtonElement>('[data-dress]').forEach(button => {
@@ -303,8 +411,18 @@ async function preview() {
     outfit.shoes = 'default';
     outfit.headwear = true;
     outfit.flower = false;
+    pose = 'breath';
+    poses.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pose === 'breath')));
     applyOutfit();
   };
+  poses.forEach(button => {
+    button.onclick = () => {
+      pose = button.dataset.pose as PoseId;
+      poseStarted = performance.now();
+      poses.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      status.textContent = describeOutfit();
+    };
+  });
 
   blinkButton.disabled = !blink;
   let blinkFrame = 0;
@@ -317,7 +435,7 @@ async function preview() {
       const elapsed = now - start;
       amount.value = THREE.MathUtils.smoothstep(elapsed, 0, 145)
         - THREE.MathUtils.smoothstep(elapsed, 275, 480);
-      render();
+      if (elapsed >= 480) amount.value = 0;
       if (elapsed < 480) blinkFrame = requestAnimationFrame(animate);
     };
     blinkFrame = requestAnimationFrame(animate);
@@ -325,6 +443,13 @@ async function preview() {
 
   applyOutfit();
   output.hidden = true;
+  poseStarted = performance.now();
+  const tick = (now: number) => {
+    applyPose(now);
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
   const info = renderer.info.render;
   console.info('[sakura-dress]', {
     model: wardrobeModelUrl,
@@ -334,6 +459,8 @@ async function preview() {
     geometries: renderer.info.memory.geometries,
     textures: renderer.info.memory.textures,
     nodes: Object.keys(nodes),
+    skinned: hasSkinnedMesh(nodes.body) && hasSkinnedMesh(nodes.dressSakura),
+    flowerParent: flower.parent?.name,
   });
 }
 

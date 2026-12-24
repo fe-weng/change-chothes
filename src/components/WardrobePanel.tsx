@@ -32,6 +32,9 @@ interface WardrobePanelProps {
   onChangeSkinTone: (hex: string) => void;
   onChangeExpression: (exp: DollExpression) => void;
   onToggleBlush: () => void;
+  categories?: typeof WARDROBE_CATEGORIES;
+  itemIds?: readonly string[];
+  showCustomization?: boolean;
 }
 
 export const WardrobePanel: React.FC<WardrobePanelProps> = ({
@@ -47,11 +50,16 @@ export const WardrobePanel: React.FC<WardrobePanelProps> = ({
   onChangeSkinTone,
   onChangeExpression,
   onToggleBlush,
+  categories = WARDROBE_CATEGORIES,
+  itemIds,
+  showCustomization = true,
 }) => {
   const categoryItems =
     activeCategory === 'face'
       ? []
-      : WARDROBE_ITEMS.filter((item) => item.category === activeCategory);
+      : WARDROBE_ITEMS.filter((item) =>
+        item.category === activeCategory && (itemIds === undefined || itemIds.includes(item.id))
+      );
 
   const getActiveItemId = (cat: ClothingSlot): string => {
     switch (cat) {
@@ -99,10 +107,12 @@ export const WardrobePanel: React.FC<WardrobePanelProps> = ({
     activeCategory !== 'face' ? getActiveItemId(activeCategory) : '';
   const activeItemObj = categoryItems.find((i) => i.id === activeSlotItemId);
   const showColorPicker =
+    showCustomization &&
     activeCategory !== 'face' &&
     activeItemObj &&
     activeItemObj.supportsColor;
   const showPatternPicker =
+    showCustomization &&
     (activeCategory === 'dress' || activeCategory === 'top' || activeCategory === 'bottom') &&
     activeItemObj &&
     activeItemObj.supportsPattern;
@@ -127,7 +137,7 @@ export const WardrobePanel: React.FC<WardrobePanelProps> = ({
         aria-label="换装分类"
         className="flex items-center gap-1.5 px-3 py-2.5 overflow-x-auto dollhouse-scroll bg-[#FFF4F7] border-b border-[#FFE0E9] shrink-0"
       >
-        {WARDROBE_CATEGORIES.map((cat) => {
+        {categories.map((cat) => {
           const isActive = activeCategory === cat.id;
           return (
             <button
