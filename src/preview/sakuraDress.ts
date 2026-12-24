@@ -12,9 +12,9 @@ type PoseId = 'breath' | 'wave' | 'twirl' | 'jump';
 
 const clothingMaterials = new Set([
   '樱粉绸缎', '樱粉丝绸', '玫瑰缎带', '花瓣里衬', '香草蕾丝', '杏仁纱', '淡金绣线',
-  '换装试穿 · 薄荷', '换装试穿 · 奶油',
+  '换装试穿 · 薄荷', '换装试穿 · 奶油', '换装试穿 · 薄荷结',
 ]);
-const hairMaterials = new Set(['巧克力栗', '巧克力栗素发', '焦糖发束', '铜棕发丝', '栗色卷尾', '栗色绞束']);
+const hairMaterials = new Set(['巧克力栗', '巧克力栗素发', '焦糖发束', '铜棕发丝', '栗色卷尾', '栗色绞束', '心愿 · 短发丝']);
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const output = document.querySelector('output')!;
 const status = document.querySelector<HTMLElement>('#status')!;

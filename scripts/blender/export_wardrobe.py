@@ -28,10 +28,21 @@ SLOTS = {
     'Hair': 0.20,
     'HairAlt': 1.0,
     'Headwear': 0.28,
+    'HeadwearStrawhat': 1.0,
     'DressSakura': 0.20,
     'DressAlt': 1.0,
+    'DressRaincoat': 1.0,
+    'TopPajama': 1.0,
+    'BottomPajama': 1.0,
     'Shoes': 0.32,
     'ShoesAlt': 1.0,
+    'ShoesSneaker': 1.0,
+    'ShoesRainboot': 1.0,
+    'ShoesSlipper': 1.0,
+    'BackJetpack': 1.0,
+    'HandWand': 1.0,
+    'HandPlush': 1.0,
+    'HandLollipop': 1.0,
 }
 BONE_NAMES = (
     'hips', 'torso', 'head',
@@ -43,12 +54,30 @@ SLOT_BONES = {
     'Hair': ('head',),
     'HairAlt': ('head',),
     'Headwear': ('head',),
+    'HeadwearStrawhat': ('head',),
     'Shoes': ('leftLeg', 'rightLeg'),
     'ShoesAlt': ('leftLeg', 'rightLeg'),
+    'ShoesSneaker': ('leftLeg', 'rightLeg'),
+    'ShoesRainboot': ('leftLeg', 'rightLeg'),
+    'ShoesSlipper': ('leftLeg', 'rightLeg'),
     'Body': BONE_NAMES,
     'DressSakura': ('hips', 'torso', 'head', 'leftArm', 'rightArm', 'leftElbow', 'rightElbow'),
-    'DressAlt': ('hips', 'torso'),
+    'DressAlt': ('hips', 'torso', 'leftArm', 'rightArm', 'leftElbow', 'rightElbow'),
+    'DressRaincoat': ('hips', 'torso', 'leftArm', 'rightArm', 'leftElbow', 'rightElbow'),
+    'TopPajama': ('torso', 'leftArm', 'rightArm', 'leftElbow', 'rightElbow'),
+    'BottomPajama': ('hips', 'leftLeg', 'rightLeg'),
+    'BackJetpack': ('torso',),
+    'HandWand': ('handR',),
+    'HandPlush': ('handR',),
+    'HandLollipop': ('handR',),
 }
+SHOE_SLOTS = {'Shoes', 'ShoesAlt', 'ShoesSneaker', 'ShoesRainboot', 'ShoesSlipper'}
+RIGID_SLOTS = {
+    'Face', 'Hair', 'HairAlt', 'Headwear', 'HeadwearStrawhat',
+    'Shoes', 'ShoesAlt', 'ShoesSneaker', 'ShoesRainboot', 'ShoesSlipper',
+    'BackJetpack', 'HandWand', 'HandPlush', 'HandLollipop',
+}
+SLEEVED_SLOTS = {'DressSakura', 'DressAlt', 'DressRaincoat', 'TopPajama'}
 BONE_SIGMA = {
     'hips': 0.085,
     'torso': 0.090,
@@ -188,7 +217,13 @@ def convert_collection(col):
 
 
 def is_sakura_sleeve(name):
-    return name.startswith('灯笼袖') or name.startswith('袖口')
+    return (
+        name.startswith('灯笼袖')
+        or name.startswith('袖口')
+        or name.startswith('雨衣袖')
+        or name.startswith('睡衣袖')
+        or name.startswith('试穿袖')
+    )
 
 
 def write_vertex_weights(obj, weights_for_point):
@@ -211,12 +246,14 @@ def sakura_dress_weights(bones):
     def weights_for_point(point, name):
         height = smoothstep(2.45, 2.90, point.z)
         weights = {'hips': 1.0 - height, 'torso': height}
+        if name.startswith('雨衣帽'):
+            return {'head': 1.0}
         if not is_sakura_sleeve(name):
             return weights
         side = 'left' if point.x < 0 else 'right'
         upper = f'{side}Arm'
         elbow = f'{side}Elbow'
-        if name.startswith('袖口'):
+        if name.startswith('袖口') or name.startswith('雨衣袖口') or name.startswith('睡衣袖口') or name.startswith('试穿袖口'):
             forearm = 1.0 - smoothstep(2.86, 2.96, point.z)
             return {upper: 1.0 - forearm, elbow: forearm}
         arms = arm_names(point)
@@ -255,7 +292,7 @@ def join_slot(name, ratio):
     if name != 'Face':
         for obj in meshes:
             compose_export_color(obj)
-    if name == 'DressSakura':
+    if name in SLEEVED_SLOTS:
         rig = bpy.data.objects.get('SakuraRig')
         if rig is None:
             fail('缺少预留骨架 SakuraRig')
@@ -276,7 +313,7 @@ def join_slot(name, ratio):
         part.data.color_attributes.active_color = part.data.color_attributes['ExportColor']
         part.data.color_attributes.render_color_index = part.data.color_attributes.find('ExportColor')
     part.data.transform(Matrix.Scale(0.4, 4) @ part.matrix_world)
-    if name in {'Shoes', 'ShoesAlt', 'Body'}:
+    if name in SHOE_SLOTS or name == 'Body':
         for vertex in part.data.vertices:
             vertex.co.z = max(0, vertex.co.z)
     part.matrix_world = Matrix.Identity(4)
@@ -359,7 +396,17 @@ def slot_candidates(slot, point, bones):
         return dress_candidates(point, bones)
     if slot == 'DressAlt':
         return ('torso', 'hips') if point.z >= 1.02 else ('hips', 'torso')
-    if slot in {'Shoes', 'ShoesAlt'}:
+    if slot == 'DressRaincoat':
+        return dress_candidates(point, bones)
+    if slot == 'TopPajama':
+        if point.z >= 0.92 and abs(point.x) >= 0.18:
+            return arm_names(point) + ('torso',)
+        return ('torso',)
+    if slot == 'BottomPajama':
+        if point.z >= 0.96:
+            return ('hips', 'torso')
+        return (('leftLeg', 'hips') if point.x < 0 else ('rightLeg', 'hips'))
+    if slot in SHOE_SLOTS:
         return ('leftLeg',) if point.x < 0 else ('rightLeg',)
     return SLOT_BONES[slot]
 
@@ -382,7 +429,7 @@ def assign_dress_weights(part, rig, slot, body=None):
     bones = {bone.name: (bone.head_local.copy(), bone.tail_local.copy()) for bone in rig.data.bones}
     part.vertex_groups.clear()
     groups = {name: part.vertex_groups.new(name=name) for name in BONE_NAMES}
-    sleeved = slot == 'DressSakura'
+    sleeved = slot in SLEEVED_SLOTS
     for vertex in part.data.vertices:
         point = vertex.co
         height = smoothstep(0.98, 1.16, point.z)
@@ -415,7 +462,7 @@ def assign_dress_weights(part, rig, slot, body=None):
 
 
 def assign_weights(part, rig, slot, body=None):
-    if slot in {'DressSakura', 'DressAlt'}:
+    if slot in {'DressSakura', 'DressRaincoat', 'TopPajama', 'DressAlt'}:
         assign_dress_weights(part, rig, slot, body)
         return
     bones = {bone.name: (bone.head_local.copy(), bone.tail_local.copy()) for bone in rig.data.bones}
@@ -424,7 +471,7 @@ def assign_weights(part, rig, slot, body=None):
         fail(f'骨架缺少骨骼 {missing}')
     part.vertex_groups.clear()
     groups = {name: part.vertex_groups.new(name=name) for name in BONE_NAMES}
-    rigid = slot in {'Face', 'Hair', 'HairAlt', 'Headwear', 'Shoes', 'ShoesAlt'}
+    rigid = slot in RIGID_SLOTS
     for vertex in part.data.vertices:
         point = vertex.co
         names = slot_candidates(slot, point, bones)
@@ -480,7 +527,7 @@ def attach_skin(part, rig):
 
 
 def bind_part(part, rig, slot, body=None):
-    if slot == 'DressSakura' and part.vertex_groups:
+    if slot in SLEEVED_SLOTS and part.vertex_groups:
         stats = audit_weights(part)
         attach_skin(part, rig)
         return stats

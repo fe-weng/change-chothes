@@ -115,10 +115,18 @@ test('color, pattern, postcard sticker, and randomization behave deterministical
   assert.equal(ITEM_CATALOG_MAP[rand.shoes]?.isHidden ?? false, false);
 
   const sakuraRand = randomizeOutfit([], rng, 'sakura');
-  for (const id of [sakuraRand.hair, sakuraRand.headwear, sakuraRand.dress, sakuraRand.shoes, sakuraRand.hand]) {
+  for (const id of [
+    sakuraRand.hair,
+    sakuraRand.headwear,
+    sakuraRand.dress,
+    sakuraRand.top,
+    sakuraRand.bottom,
+    sakuraRand.shoes,
+    sakuraRand.back,
+    sakuraRand.hand,
+  ]) {
     assert.equal(isSakuraWearable(id), true);
   }
-  assert.equal(sakuraRand.back, 'back-none');
 });
 
 test('sakura display keeps saved ids and only substitutes clothes the model can wear', () => {
@@ -133,11 +141,11 @@ test('sakura display keeps saved ids and only substitutes clothes the model can 
   };
   const shown = resolveSakuraDisplayOutfit(saved);
   assert.equal(shown.hair, 'hair-pigtails');
-  assert.equal(shown.headwear, 'head-sakura');
-  assert.equal(shown.dress, 'dress-sakura');
-  assert.equal(shown.shoes, 'shoe-maryjane');
-  assert.equal(shown.back, 'back-none');
-  assert.equal(shown.hand, 'hand-none');
+  assert.equal(shown.headwear, 'head-strawhat');
+  assert.equal(shown.dress, 'dress-raincoat');
+  assert.equal(shown.shoes, 'shoe-rainboot');
+  assert.equal(shown.back, 'back-jetpack');
+  assert.equal(shown.hand, 'hand-wand');
   assert.equal(saved.dress, 'dress-raincoat');
 
   const worn = resolveSakuraDisplayOutfit({
@@ -153,6 +161,73 @@ test('sakura display keeps saved ids and only substitutes clothes the model can 
   assert.equal(worn.dress, 'dress-mint');
   assert.equal(worn.shoes, 'shoe-plain');
   assert.equal(worn.hand, 'hand-bouquet');
+
+  const pajamas = resolveSakuraDisplayOutfit({
+    ...DEFAULT_OUTFIT,
+    dress: 'dress-none',
+    top: 'top-tee',
+    bottom: 'bot-pleated',
+    shoes: 'shoe-slipper',
+    hand: 'hand-plush',
+  });
+  assert.equal(pajamas.dress, 'dress-none');
+  assert.equal(pajamas.top, 'top-pajama');
+  assert.equal(pajamas.bottom, 'bot-pajama');
+  assert.equal(pajamas.shoes, 'shoe-slipper');
+  assert.equal(pajamas.hand, 'hand-plush');
+});
+
+test('sakura batch-2 mission clothes can satisfy every wish except party pattern', () => {
+  const picnic = MISSIONS.find((m) => m.id === 'mission-picnic')!;
+  const princess = MISSIONS.find((m) => m.id === 'mission-princess')!;
+  const rainy = MISSIONS.find((m) => m.id === 'mission-rainy')!;
+  const space = MISSIONS.find((m) => m.id === 'mission-space')!;
+  const sleepy = MISSIONS.find((m) => m.id === 'mission-sleepy')!;
+  const party = MISSIONS.find((m) => m.id === 'mission-party')!;
+
+  assert.equal(evaluateMission(picnic, resolveSakuraDisplayOutfit({
+    ...DEFAULT_OUTFIT,
+    headwear: 'head-strawhat',
+    hand: 'hand-bouquet',
+  }), 'garden').passed, true);
+
+  assert.equal(evaluateMission(princess, resolveSakuraDisplayOutfit({
+    ...DEFAULT_OUTFIT,
+    dress: 'dress-sakura',
+    hand: 'hand-wand',
+  }), 'party').passed, true);
+
+  assert.equal(evaluateMission(rainy, resolveSakuraDisplayOutfit({
+    ...DEFAULT_OUTFIT,
+    dress: 'dress-raincoat',
+    shoes: 'shoe-rainboot',
+  }), 'garden').passed, true);
+
+  assert.equal(evaluateMission(space, resolveSakuraDisplayOutfit({
+    ...DEFAULT_OUTFIT,
+    back: 'back-jetpack',
+    shoes: 'shoe-sneaker',
+  }), 'starry').passed, true);
+
+  assert.equal(evaluateMission(sleepy, resolveSakuraDisplayOutfit({
+    ...DEFAULT_OUTFIT,
+    dress: 'dress-none',
+    top: 'top-pajama',
+    bottom: 'bot-pajama',
+    shoes: 'shoe-slipper',
+    hand: 'hand-plush',
+  }), 'bedroom').passed, true);
+
+  const partyShown = resolveSakuraDisplayOutfit({
+    ...DEFAULT_OUTFIT,
+    hand: 'hand-lollipop',
+    dressPattern: 'solid',
+  });
+  const partyEval = evaluateMission(party, partyShown, 'party');
+  assert.equal(partyShown.hand, 'hand-lollipop');
+  assert.equal(partyEval.passed, false);
+  assert.equal(partyEval.details[0]?.met, true);
+  assert.equal(partyEval.details[1]?.met, false);
 });
 
 test('procedural fallback maps sakura-only ids without rewriting the save', () => {

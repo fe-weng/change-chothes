@@ -281,15 +281,20 @@ export function randomizeOutfit(
         (mode === 'full' || isSakuraWearable(i.id))
     );
 
-  const useDress = mode === 'sakura' || rng() > 0.4;
+  const useDress = mode === 'sakura' ? rng() > 0.35 : rng() > 0.4;
   if (mode === 'sakura') {
+    const dressItem = useDress
+      ? pick(available('dress', false))
+      : ITEM_CATALOG_MAP['dress-none'];
     return {
       ...DEFAULT_OUTFIT,
       hair: pick(available('hair', false)).id,
       headwear: pick(available('headwear', true)).id,
-      dress: pick(available('dress', false)).id,
+      dress: dressItem.id,
+      top: pick(available('top', false)).id,
+      bottom: pick(available('bottom', false)).id,
       shoes: pick(available('shoes', false)).id,
-      back: 'back-none',
+      back: pick(available('back', true)).id,
       hand: pick(available('hand', true)).id,
     };
   }

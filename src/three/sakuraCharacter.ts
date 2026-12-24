@@ -7,9 +7,17 @@ import wardrobeModelUrl from '../../assets/preview/wardrobe/sakura-dress.glb?url
 
 const clothingMaterials = new Set([
   '樱粉绸缎', '樱粉丝绸', '玫瑰缎带', '花瓣里衬', '香草蕾丝', '杏仁纱', '淡金绣线',
-  '换装试穿 · 薄荷', '换装试穿 · 奶油',
+  '换装试穿 · 薄荷', '换装试穿 · 奶油', '换装试穿 · 薄荷结',
+  '心愿 · 草帽', '心愿 · 草帽丝带', '心愿 · 草帽结', '心愿 · 奶油滚边',
+  '心愿 · 雨衣', '心愿 · 雨衣领', '心愿 · 睡衣', '心愿 · 睡衣边',
+  '心愿 · 运动鞋', '心愿 · 鞋底', '心愿 · 鞋带', '心愿 · 鞋侧条',
+  '心愿 · 雨靴', '心愿 · 雨靴口', '心愿 · 拖鞋', '心愿 · 兔鼻',
+  '心愿 · 火箭包', '心愿 · 火箭带', '心愿 · 魔法棒', '心愿 · 魔法结',
+  '心愿 · 泰迪', '心愿 · 泰迪内衬', '心愿 · 泰迪结', '心愿 · 糖杆', '心愿 · 棒棒糖',
+  '心愿 · 雨靴底', '心愿 · 火箭金属', '心愿 · 火箭焰', '心愿 · 魔法星',
+  '换装试穿 · 便鞋底', '换装试穿 · 便鞋结',
 ]);
-const hairMaterials = new Set(['巧克力栗', '巧克力栗素发', '焦糖发束', '铜棕发丝', '栗色卷尾', '栗色绞束']);
+const hairMaterials = new Set(['巧克力栗', '巧克力栗素发', '焦糖发束', '铜棕发丝', '栗色卷尾', '栗色绞束', '心愿 · 短发丝']);
 const animatedBones = ['hips', 'torso', 'head', 'leftArm', 'rightArm', 'leftElbow', 'rightElbow'] as const;
 const worldX = new THREE.Vector3(1, 0, 0);
 const worldY = new THREE.Vector3(0, 1, 0);
@@ -150,11 +158,22 @@ export async function loadSakuraCharacter(
   const nodes = {
     dressSakura: requireNode(scene, 'DressSakura'),
     dressAlt: requireNode(scene, 'DressAlt'),
+    dressRaincoat: requireNode(scene, 'DressRaincoat'),
+    topPajama: requireNode(scene, 'TopPajama'),
+    bottomPajama: requireNode(scene, 'BottomPajama'),
     hair: requireNode(scene, 'Hair'),
     hairAlt: requireNode(scene, 'HairAlt'),
     headwear: requireNode(scene, 'Headwear'),
+    headwearStrawhat: requireNode(scene, 'HeadwearStrawhat'),
     shoes: requireNode(scene, 'Shoes'),
     shoesAlt: requireNode(scene, 'ShoesAlt'),
+    shoesSneaker: requireNode(scene, 'ShoesSneaker'),
+    shoesRainboot: requireNode(scene, 'ShoesRainboot'),
+    shoesSlipper: requireNode(scene, 'ShoesSlipper'),
+    backJetpack: requireNode(scene, 'BackJetpack'),
+    handWand: requireNode(scene, 'HandWand'),
+    handPlush: requireNode(scene, 'HandPlush'),
+    handLollipop: requireNode(scene, 'HandLollipop'),
     handMount: requireNode(scene, 'HandMount'),
     handR: requireBone(scene, 'handR'),
     hips: requireBone(scene, 'hips'),
@@ -215,14 +234,26 @@ export async function loadSakuraCharacter(
 
   const applyOutfit = (next: DollOutfit) => {
     const shown = resolveSakuraDisplayOutfit(next);
+    const twoPiece = shown.dress === 'dress-none';
     nodes.dressSakura.visible = shown.dress === 'dress-sakura';
     nodes.dressAlt.visible = shown.dress === 'dress-mint';
+    nodes.dressRaincoat.visible = shown.dress === 'dress-raincoat';
+    nodes.topPajama.visible = twoPiece && shown.top === 'top-pajama';
+    nodes.bottomPajama.visible = twoPiece && shown.bottom === 'bot-pajama';
     nodes.hair.visible = shown.hair === 'hair-pigtails';
     nodes.hairAlt.visible = shown.hair === 'hair-bob';
     nodes.headwear.visible = shown.headwear === 'head-sakura';
+    nodes.headwearStrawhat.visible = shown.headwear === 'head-strawhat';
     nodes.shoes.visible = shown.shoes === 'shoe-maryjane';
     nodes.shoesAlt.visible = shown.shoes === 'shoe-plain';
+    nodes.shoesSneaker.visible = shown.shoes === 'shoe-sneaker';
+    nodes.shoesRainboot.visible = shown.shoes === 'shoe-rainboot';
+    nodes.shoesSlipper.visible = shown.shoes === 'shoe-slipper';
+    nodes.backJetpack.visible = shown.back === 'back-jetpack';
     flower.visible = shown.hand === 'hand-bouquet';
+    nodes.handWand.visible = shown.hand === 'hand-wand';
+    nodes.handPlush.visible = shown.hand === 'hand-plush';
+    nodes.handLollipop.visible = shown.hand === 'hand-lollipop';
   };
   applyOutfit(outfit);
 

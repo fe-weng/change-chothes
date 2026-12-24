@@ -1,17 +1,28 @@
 {
   "source": "assets/blender/wardrobe/sakura-c.blend",
   "target": "assets/preview/wardrobe/sakura-dress.glb",
-  "bytes": 7486412,
+  "bytes": 27495640,
   "meshes": [
+    "火箭筒",
     "珠坠",
+    "睡裤腰",
     "试穿胸衣",
+    "雨衣身",
     "公主线胸衣",
     "脸颊 · 眉骨 · 下颌",
     "发根",
     "试穿短发",
+    "棒棒糖杆",
+    "泰迪身",
+    "魔法棒杆",
     "金冠",
+    "草帽檐",
     "堆堆袜",
-    "试穿便鞋"
+    "试穿便鞋",
+    "雨靴",
+    "拖鞋",
+    "运动鞋",
+    "睡衣上衣"
   ],
   "nodes": [
     "DressMount",
@@ -28,20 +39,31 @@
     "rightArm",
     "torso",
     "hips",
+    "BackJetpack",
     "Body",
+    "BottomPajama",
     "DressAlt",
+    "DressRaincoat",
     "DressSakura",
     "Face",
     "Hair",
     "HairAlt",
+    "HandLollipop",
+    "HandPlush",
+    "HandWand",
     "Headwear",
+    "HeadwearStrawhat",
     "Shoes",
     "ShoesAlt",
+    "ShoesRainboot",
+    "ShoesSlipper",
+    "ShoesSneaker",
+    "TopPajama",
     "SakuraRig",
     "ShoesMount"
   ],
-  "triangles": 389355,
-  "materials": 25,
+  "triangles": 1799921,
+  "materials": 60,
   "ymin": 0,
   "skins": 1,
   "whitenedMaterials": [
@@ -68,11 +90,15 @@
       "maxInfluences": 1
     },
     "HairAlt": {
-      "vertices": 1021,
+      "vertices": 234176,
       "maxInfluences": 1
     },
     "Headwear": {
       "vertices": 8725,
+      "maxInfluences": 1
+    },
+    "HeadwearStrawhat": {
+      "vertices": 51262,
       "maxInfluences": 1
     },
     "DressSakura": {
@@ -80,7 +106,19 @@
       "maxInfluences": 3
     },
     "DressAlt": {
-      "vertices": 513,
+      "vertices": 86056,
+      "maxInfluences": 2
+    },
+    "DressRaincoat": {
+      "vertices": 44864,
+      "maxInfluences": 2
+    },
+    "TopPajama": {
+      "vertices": 50360,
+      "maxInfluences": 2
+    },
+    "BottomPajama": {
+      "vertices": 21504,
       "maxInfluences": 2
     },
     "Shoes": {
@@ -88,7 +126,35 @@
       "maxInfluences": 1
     },
     "ShoesAlt": {
-      "vertices": 284,
+      "vertices": 72488,
+      "maxInfluences": 1
+    },
+    "ShoesSneaker": {
+      "vertices": 23572,
+      "maxInfluences": 1
+    },
+    "ShoesRainboot": {
+      "vertices": 18048,
+      "maxInfluences": 1
+    },
+    "ShoesSlipper": {
+      "vertices": 14352,
+      "maxInfluences": 1
+    },
+    "BackJetpack": {
+      "vertices": 19200,
+      "maxInfluences": 1
+    },
+    "HandWand": {
+      "vertices": 31996,
+      "maxInfluences": 1
+    },
+    "HandPlush": {
+      "vertices": 34436,
+      "maxInfluences": 1
+    },
+    "HandLollipop": {
+      "vertices": 9578,
       "maxInfluences": 1
     }
   },

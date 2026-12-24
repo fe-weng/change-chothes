@@ -6,7 +6,7 @@ This document gives AI coding agents the full architectural context, 3D modeling
 
 ## 1. Project Identity & Design Philosophy
 
-美术迁移请先读 [交接文档](docs/HANDOFF.md)。成品目标是主游戏换成樱花公主，并保留换装、动作、任务、拍照和离线。以 C 版樱花公主三视图为准。当前停在第 3 步第一批，其余衣服按交接里的批次补回。下文的几何坐标和建模规则描述现有程序化角色，迁移期间保留该实现作为回退。
+美术迁移请先读 [交接文档](docs/HANDOFF.md)。成品目标是主游戏换成樱花公主，并保留换装、动作、任务、拍照和离线。以 C 版樱花公主三视图为准。当前停在第 3 步第二批，其余衣服按交接里的批次补回。下文的几何坐标和建模规则描述现有程序化角色，迁移期间保留该实现作为回退。
 
 - **App Name**: 星星娃娃屋 (*Starlight Dollhouse*)
 - **Target Audience**: Primarily a **5-year-old girl on iPad** (landscape & portrait), also responsive on mobile (`390x844`) and desktop (`1440x900`).

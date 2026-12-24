@@ -2,7 +2,7 @@
 
 本文档描述主游戏的 React + Three.js 程序化版本。单品及任务以 `src/game/catalog.ts` 为准。
 
-主游戏第一批已改用樱花公主，程序化角色只在模型失败时回退。第 3 步还没做完：其余衣服、染色、花纹和表情仍待按批迁到樱花骨架。成品目标是保留换装、动作、任务、拍照和离线。资源来源见第 3.4 节，当前进度和后续批次见[项目交接](HANDOFF.md)。
+主游戏已改用樱花公主，程序化角色只在模型失败时回退。第 3 步第二批已补回心愿衣服，并恢复背饰、上衣、下装分类。其余常规衣服、隐藏款、染色、花纹和表情仍待按批迁到樱花骨架。成品目标是保留换装、动作、任务、拍照和离线。资源来源见第 3.4 节，当前进度和后续批次见[项目交接](HANDOFF.md)。
 
 ---
 
@@ -129,7 +129,7 @@
 - **Blender 评审**：[制作脚本](../scripts/blender/sakura.py) 和 [拼图脚本](../scripts/blender/review.py) 使用 `--study` 时写入 `assets/blender/p1.13/`，与 P1.12 同角度对照。网页预览读取该目录中的正、侧、背、特写原片。
 - **网页模型**：[sakura.html](../sakura.html) 由 [src/preview/sakura.ts](../src/preview/sakura.ts) 初始化，通过 `GLTFLoader` 和 `MeshoptDecoder` 默认加载 [P1.13 GLB](../assets/preview/p1.13/sakura-c.glb)，再按材质名调整实时效果。`?asset=legacy` 回退到 [旧静态 GLB](../assets/preview/sakura-c.glb)。[导出脚本](../scripts/blender/export.py) 默认仍接受 `assets/blender/sakura-c.blend`；加 `-- --version p1.13` 时从分版工程独立写出预览 GLB。生成候选工程不会自动更新 GLB。
 - **对照原片**：默认从 `/assets/blender/p1.13/${view}.png` 读取 `front`、`side`、`back` 或 `face`；旧版回退读取 `/assets/blender/${view}.png`。PNG 和 GLB 分别生成；比对材质与灯光前，需确认两者来自同一版工程。详见 [Blender 制作与导出说明](../assets/blender/README.md)。
-- **主游戏换装**：`/?autostart=1` 加载 `assets/preview/wardrobe/sakura-dress.glb`。第一批只切换已有节点可见性。`/sakura-dress.html` 仍是独立换装预览。后续按[项目交接](HANDOFF.md)把其余单品按原 ID 补回。
+- **主游戏换装**：`/?autostart=1` 加载 `assets/preview/wardrobe/sakura-dress.glb`。换装只切换已有节点可见性。第二批已加入心愿单品。`/sakura-dress.html` 仍是独立换装预览。后续按[项目交接](HANDOFF.md)把其余单品按原 ID 补回。
 
 ---
 
