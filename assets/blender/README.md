@@ -1,6 +1,6 @@
 # 樱花公主 C · Blender 静态样板
 
-**当前任务**：第 3 步第二批已把心愿衣服补进樱花换装，并按樱花裙和双马尾的密度重做当前可穿单品。工作副本是 [wardrobe/sakura-c.blend](wardrobe/sakura-c.blend)，不要运行 `sakura.py` 重建 P1.13。后续按[项目交接](../../docs/HANDOFF.md)分批补衣服。**核对网页**：`/?autostart=1` 看主游戏；`/sakura-dress.html` 仍可验证换装和动作；`/sakura.html` 仍默认使用 P1.13 同版 GLB 与本目录原片。
+**当前任务**：第 3 步第二批已把心愿衣服补进樱花换装。薄荷裙、雨衣和波波头已按樱花裙花瓣衬裙、雨帽和短发发束重做。工作副本是 [wardrobe/sakura-c.blend](wardrobe/sakura-c.blend)，不要运行 `sakura.py` 重建 P1.13。后续按[项目交接](../../docs/HANDOFF.md)分批补衣服。**核对网页**：`/?autostart=1` 看主游戏；`/sakura-dress.html` 仍可验证换装和动作；`/sakura.html` 仍默认使用 P1.13 同版 GLB 与本目录原片。
 
 用 Blender 5.3.1 打开对应工程，默认相机为正面。切到渲染视图或按 F12 查看材质与灯光。面部彩绘已打包，眼睛和嘴是贴图，不是独立表情控制器。身体、头发、花冠、服装和鞋袜分集合编辑。现有网页 GLB 是静态预览，尚未绑定骨骼或完成游戏拓扑优化。
 

@@ -17,7 +17,7 @@ const clothingMaterials = new Set([
   '心愿 · 雨靴底', '心愿 · 火箭金属', '心愿 · 火箭焰', '心愿 · 魔法星',
   '换装试穿 · 便鞋底', '换装试穿 · 便鞋结',
 ]);
-const hairMaterials = new Set(['巧克力栗', '巧克力栗素发', '焦糖发束', '铜棕发丝', '栗色卷尾', '栗色绞束', '心愿 · 短发丝']);
+const hairMaterials = new Set(['巧克力栗', '巧克力栗素发', '焦糖发束', '铜棕发丝', '栗色卷尾', '栗色绞束', '心愿 · 短发丝', '心愿 · 短发亮']);
 const animatedBones = ['hips', 'torso', 'head', 'leftArm', 'rightArm', 'leftElbow', 'rightElbow'] as const;
 const worldX = new THREE.Vector3(1, 0, 0);
 const worldY = new THREE.Vector3(0, 1, 0);

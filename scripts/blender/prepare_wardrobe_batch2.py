@@ -469,6 +469,109 @@ def ribbon_bow(prefix, mat, lining, col, center, scale=1.0, facing=-1.0):
     gem(f'{prefix}结心', lining, (cx, cy + facing * 0.014 * scale, cz), (0.012 * scale, 0.008 * scale, 0.012 * scale), col)
 
 
+def flower(prefix, mat, center, radius, col, angle=0.0, tilt=0.35, core=None):
+    outward = Vector((sin(angle), -cos(angle), 0.0))
+    right = Vector((cos(angle), sin(angle), 0.0))
+    normal = (outward * cos(tilt) + Vector((0.0, 0.0, 1.0)) * sin(tilt)).normalized()
+    down = normal.cross(right).normalized()
+    origin = Vector(center)
+    for index in range(5):
+        phase = index * tau / 5
+        petal_dir = right * sin(phase) - down * cos(phase)
+        across = right * cos(phase) + down * sin(phase)
+
+        def petal(time, around, petal_dir=petal_dir, across=across):
+            width = sin(pi * time) ** 0.6 * (0.24 + 0.30 * time)
+            length = time - 0.085 * time ** 5 * (2.718281828 ** (-14 * sin(around * tau) ** 2))
+            cup = 0.16 * time + 0.18 * time ** 4 + 0.12 * width * cos(around * tau)
+            point = origin + radius * (petal_dir * length + across * width * sin(tau * around) + normal * cup)
+            return tuple(point)
+
+        petal_obj = sheet(f'{prefix}瓣{index}', mat, 14, 16, petal, col, True, 0.0)
+        paint(petal_obj, mode='cloth', folds=5, origin=(center[0], center[1]), z0=center[2] - radius, z1=center[2] + radius)
+    if core is not None:
+        gem(f'{prefix}蕊', core, tuple(origin + normal * 0.24 * radius), (radius * 0.24, radius * 0.16, radius * 0.24), col, mode='metal')
+
+
+def leaf(name, mat, origin, direction, length, col):
+    start = Vector(origin)
+    delta = Vector(direction)
+    if delta.length < 1e-8:
+        delta = Vector((0.0, -1.0, 0.0))
+    delta = delta.normalized() * length
+    lock(
+        name,
+        mat,
+        (
+            (*start, max(0.004, length * 0.08)),
+            (*(start + delta * 0.55), max(0.006, length * 0.20)),
+            (*(start + delta), max(0.003, length * 0.04)),
+        ),
+        col,
+        ratio=0.46,
+        grooves=False,
+        axis=(0.0, 1.0, 0.0),
+    )
+
+
+def sakura_xyz(horizontal, depth, down):
+    return (horizontal * 0.005, -depth * 0.005, (996.0 - down) * 0.005)
+
+
+def petticoat_tier(name, mat, col, folds, waist_z, hem_z, waist_r, hem_r, scallop, thickness=0.008):
+    def sample(time, around):
+        angle = tau * around
+        phase = tau * folds * around
+        pleat = cos(phase + 0.5 * sin(time * 6)) + 0.21 * cos(2 * phase)
+        radius = waist_r + (hem_r - waist_r) * time ** 0.78 + time ** 3 * (0.035 * pleat + 0.012 * sin(5 * angle))
+        hem = scallop * time ** 5 * (cos(phase) + 0.35 * cos(3 * phase))
+        return (
+            radius * sin(angle),
+            -radius * 0.90 * cos(angle),
+            waist_z + (hem_z - waist_z) * time + hem,
+        )
+
+    obj = sheet(name, mat, 38, folds * 16, sample, col, True, thickness)
+    paint(obj, mode='cloth', folds=folds, origin=(0.0, 0.0), z0=hem_z, z1=waist_z)
+    return sample
+
+
+def skirt_panel(name, mat, col, middle, count, waist_z, hem_z, waist_r, hem_r, thickness=0.009):
+    def panel(time, fraction):
+        offset = 2.0 * fraction - 1.0
+        angle = middle + offset * (pi / count * 1.08 + 0.04 * time ** 4) + time * 0.03
+        fold = 0.022 * cos(offset * pi) + 0.014 * cos(offset * 2 * pi + 0.6 * sin(middle))
+        radius = waist_r + (hem_r - waist_r) * time ** 0.78 + (0.014 + fold) * sin(time * pi)
+        z = waist_z + (hem_z - waist_z) * time - time ** 4 * (0.04 * offset ** 2 + 0.02 * offset ** 6)
+        return (radius * sin(angle), -radius * 0.90 * cos(angle), z)
+
+    obj = sheet(name, mat, 36, 36, panel, col, False, thickness)
+    paint(obj, mode='cloth', folds=8, origin=(0.0, 0.0), z0=hem_z, z1=waist_z)
+    return panel
+
+
+def petal_panel(name, mat, col, middle, waist_z, length, waist_r, hem_r, thickness=0.010):
+    def panel_angle(time, offset):
+        return middle + offset * (0.328 + 0.038 * time ** 4) + time * 0.035
+
+    def panel(time, fraction):
+        offset = 2.0 * fraction - 1.0
+        angle = panel_angle(time, offset)
+        fold = 0.022 * cos(offset * pi) + 0.013 * cos(offset * 2 * pi + 0.6 * sin(middle))
+        radius = (
+            waist_r
+            + (hem_r - waist_r) * time ** 0.78
+            + (0.018 + fold) * sin(time * pi)
+            + time ** 4 * (0.018 * cos(offset * pi / 2) + 0.014 * offset - 0.052 * offset ** 4)
+        )
+        z = waist_z - time * length - time ** 4 * (0.072 * offset ** 2 + 0.068 * offset ** 6 + 0.018 * offset)
+        return (radius * sin(angle), -radius * 0.90 * cos(angle), z)
+
+    obj = sheet(name, mat, 42, 42, panel, col, False, thickness)
+    paint(obj, mode='cloth', folds=8, origin=(0.0, 0.0), z0=waist_z - length, z1=waist_z)
+    return panel, panel_angle
+
+
 def hem_trim(name, mat, radius_x, radius_y, z, folds, scallop, col, center=(0.0, 0.0), count=96):
     stroke(
         name,
@@ -495,6 +598,39 @@ def open_front(obj, y_cut=-0.08, z_max=None):
     for face in bm.faces:
         center = face.calc_center_median()
         if center.y < y_cut and (z_max is None or center.z < z_max):
+            faces.append(face)
+    if faces:
+        bmesh.ops.delete(bm, geom=faces, context='FACES')
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+
+def open_face_window(obj, y_cut=-0.10, z_min=3.72, z_max=4.62, x_max=0.32):
+    mesh = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    faces = []
+    for face in bm.faces:
+        center = face.calc_center_median()
+        if center.y < y_cut and z_min < center.z < z_max and abs(center.x) < x_max:
+            faces.append(face)
+    if faces:
+        bmesh.ops.delete(bm, geom=faces, context='FACES')
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+
+def open_face_oval(obj, y_cut=-0.04, cx=0.0, cz=4.18, rx=0.34, rz=0.50):
+    mesh = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    faces = []
+    for face in bm.faces:
+        center = face.calc_center_median()
+        oval = ((center.x - cx) / rx) ** 2 + ((center.z - cz) / rz) ** 2
+        if center.y < y_cut and oval < 1.0:
             faces.append(face)
     if faces:
         bmesh.ops.delete(bm, geom=faces, context='FACES')
@@ -564,92 +700,200 @@ def build_strawhat(col, straw, ribbon, bow, lining):
     ribbon_bow('草帽结', bow, lining, col, (0.32, -0.36, 4.90), scale=1.45, facing=-1.0)
 
 
+def raincoat_front_y(z):
+    waist_z, hem_z = 3.18, 1.30
+    waist_r, hem_r = 0.40, 0.82
+    if z >= waist_z:
+        radius = waist_r
+    elif z <= hem_z:
+        radius = hem_r
+    else:
+        time = (waist_z - z) / (waist_z - hem_z)
+        radius = waist_r + (hem_r - waist_r) * time ** 0.78
+    return -radius * 0.90 - 0.042
+
+
 def build_raincoat(col, vinyl, trim, lining, duck, eye):
     folded_lathe(
         '雨衣身',
         vinyl,
         (
-            (1.38, 0.68, 0.52, 0.022),
-            (1.62, 0.64, 0.48, 0.020),
-            (1.92, 0.56, 0.42, 0.018),
-            (2.24, 0.48, 0.36, 0.016),
-            (2.56, 0.42, 0.32, 0.014),
-            (2.88, 0.38, 0.28, 0.012),
-            (3.14, 0.36, 0.26, 0.010),
-            (3.30, 0.26, 0.20, 0.006),
-            (3.40, 0.16, 0.13, 0.003),
+            (1.28, 0.80, 0.62, 0.042),
+            (1.58, 0.74, 0.58, 0.038),
+            (1.92, 0.66, 0.52, 0.032),
+            (2.26, 0.56, 0.44, 0.028),
+            (2.58, 0.50, 0.38, 0.024),
+            (2.90, 0.44, 0.34, 0.020),
+            (3.18, 0.40, 0.30, 0.014),
+            (3.34, 0.28, 0.22, 0.008),
+            (3.46, 0.17, 0.14, 0.004),
         ),
         col,
-        folds=16,
-        cols=128,
+        folds=22,
+        cols=168,
         scallop=0.034,
-        thickness=0.011,
+        thickness=0.013,
         mode='vinyl',
     )
+    for index in range(10):
+        middle = (index + 0.5) * tau / 10
+        panel = skirt_panel(
+            f'雨衣片{index}',
+            vinyl,
+            col,
+            middle,
+            10,
+            3.18,
+            1.30,
+            0.40,
+            0.84,
+            thickness=0.009,
+        )
+        stroke(
+            f'雨衣片缘{index}',
+            trim,
+            [panel(time, 0.04) for time in [step / 32 for step in range(33)]],
+            0.007,
+            col,
+            mode='cloth',
+        )
+        stroke(
+            f'雨衣片缘{index}右',
+            trim,
+            [panel(time, 0.96) for time in [step / 32 for step in range(33)]],
+            0.007,
+            col,
+            mode='cloth',
+        )
+        hem_mid = panel(1.0, 0.5)
+        stroke(
+            f'雨衣片摆{index}',
+            lining,
+            [panel(0.97, fraction) for fraction in [step / 16 for step in range(17)]],
+            0.006,
+            col,
+        )
+        gem(f'雨衣片珠{index}', trim, (hem_mid[0], hem_mid[1] - 0.01, hem_mid[2] + 0.02), (0.016, 0.010, 0.016), col)
     folded_lathe(
         '雨衣领',
         trim,
         (
-            (3.28, 0.18, 0.15, 0.006),
-            (3.38, 0.22, 0.18, 0.008),
-            (3.48, 0.20, 0.16, 0.006),
-            (3.54, 0.16, 0.13, 0.004),
+            (3.28, 0.22, 0.18, 0.010),
+            (3.40, 0.28, 0.23, 0.012),
+            (3.52, 0.26, 0.21, 0.010),
+            (3.62, 0.18, 0.15, 0.005),
         ),
         col,
-        folds=14,
-        cols=96,
-        thickness=0.006,
+        folds=20,
+        cols=120,
+        scallop=0.012,
+        thickness=0.007,
         mode='cloth',
     )
     hood = folded_lathe(
         '雨衣帽',
         vinyl,
         (
-            (3.52, 0.40, 0.36, 0.010),
-            (3.82, 0.58, 0.54, 0.012),
-            (4.16, 0.66, 0.62, 0.012),
-            (4.48, 0.60, 0.56, 0.010),
-            (4.72, 0.34, 0.32, 0.006),
-            (4.86, 0.06, 0.06, 0.0),
+            (3.48, 0.56, 0.50, 0.016),
+            (3.82, 0.76, 0.70, 0.018),
+            (4.18, 0.86, 0.80, 0.018),
+            (4.52, 0.78, 0.72, 0.016),
+            (4.80, 0.46, 0.42, 0.008),
+            (5.00, 0.08, 0.08, 0.0),
+        ),
+        col,
+        folds=18,
+        cols=220,
+        thickness=0.012,
+        center=(0.0, 0.12),
+        mode='vinyl',
+    )
+    open_face_oval(hood, y_cut=-0.02, cz=4.16, rx=0.38, rz=0.54)
+    lining_hood = folded_lathe(
+        '雨衣帽里',
+        lining,
+        (
+            (3.60, 0.52, 0.36, 0.010),
+            (4.12, 0.74, 0.50, 0.012),
+            (4.56, 0.64, 0.42, 0.010),
         ),
         col,
         folds=14,
-        cols=112,
-        thickness=0.010,
-        center=(0.0, 0.10),
-        mode='vinyl',
-    )
-    open_front(hood, y_cut=-0.18, z_max=4.52)
-    folded_lathe(
-        '雨衣帽檐',
-        trim,
-        (
-            (4.18, 0.50, 0.18, 0.006),
-            (4.28, 0.54, 0.20, 0.008),
-            (4.36, 0.50, 0.18, 0.006),
-        ),
-        col,
-        folds=12,
-        cols=80,
-        thickness=0.006,
-        center=(0.0, -0.28),
+        cols=104,
+        thickness=0.007,
+        center=(0.0, 0.04),
         mode='cloth',
     )
+    open_face_oval(lining_hood, y_cut=0.02, cz=4.16, rx=0.32, rz=0.48)
+    rim = []
+    for index in range(64):
+        angle = tau * index / 64
+        rim.append((
+            0.36 * sin(angle),
+            -0.34,
+            4.16 + 0.52 * cos(angle),
+        ))
+    stroke('雨衣帽沿', trim, rim, 0.014, col, cyclic=True)
+    stroke('雨衣帽口', lining, [(x * 0.92, y + 0.02, 4.16 + (z - 4.16) * 0.92) for x, y, z in rim], 0.010, col, cyclic=True)
+    for sign, suffix in ((-1, ''), (1, '.001')):
+        stroke(
+            f'雨衣帽绳{suffix}',
+            lining,
+            [
+                (0.10 * sign, -0.18, 3.58),
+                (0.12 * sign, -0.28, 3.42),
+                (0.11 * sign, -0.34, 3.26),
+                (0.10 * sign, -0.36, 3.14),
+            ],
+            0.008,
+            col,
+        )
+        gem(f'雨衣帽珠{suffix}', trim, (0.10 * sign, -0.37, 3.10), (0.018, 0.014, 0.018), col)
+    sheet(
+        '雨衣门襟',
+        trim,
+        28,
+        12,
+        lambda time, across: (
+            (across - 0.5) * 0.11,
+            raincoat_front_y(3.32 - 1.86 * time) - 0.022,
+            3.32 - 1.86 * time,
+        ),
+        col,
+        False,
+        0.005,
+    )
+    paint(bpy.data.objects['雨衣门襟'], mode='cloth', folds=4, origin=(0.0, -0.42), z0=1.46, z1=3.32)
+    for edge in (0.0, 1.0):
+        stroke(
+            f'雨衣襟边{int(edge)}',
+            lining,
+            [
+                (
+                    (edge - 0.5) * 0.11,
+                    raincoat_front_y(3.32 - 1.86 * time) - 0.024,
+                    3.32 - 1.86 * time,
+                )
+                for time in [step / 28 for step in range(29)]
+            ],
+            0.004,
+            col,
+        )
     for sign, suffix in ((-1, ''), (1, '.001')):
         folded_tube(
             f'雨衣袖{suffix}',
             vinyl,
             (
-                (0.30 * sign, -0.02, 3.18),
-                (0.42 * sign, -0.03, 3.00),
-                (0.54 * sign, -0.04, 2.80),
-                (0.64 * sign, -0.06, 2.64),
+                (0.30 * sign, -0.02, 3.20),
+                (0.46 * sign, -0.03, 2.98),
+                (0.58 * sign, -0.04, 2.76),
+                (0.68 * sign, -0.06, 2.58),
             ),
-            0.158,
+            0.178,
             col,
-            folds=10,
-            cols=36,
-            thickness=0.008,
+            folds=14,
+            cols=44,
+            thickness=0.009,
             mode='vinyl',
             taper=0.94,
         )
@@ -657,15 +901,15 @@ def build_raincoat(col, vinyl, trim, lining, duck, eye):
             f'雨衣袖口{suffix}',
             vinyl,
             (
-                (0.62 * sign, -0.06, 2.66),
-                (0.74 * sign, -0.09, 2.46),
-                (0.86 * sign, -0.13, 2.28),
+                (0.66 * sign, -0.06, 2.60),
+                (0.78 * sign, -0.09, 2.40),
+                (0.90 * sign, -0.13, 2.22),
             ),
-            0.132,
+            0.148,
             col,
-            folds=10,
-            cols=32,
-            thickness=0.007,
+            folds=14,
+            cols=40,
+            thickness=0.008,
             mode='vinyl',
             taper=0.90,
         )
@@ -673,25 +917,93 @@ def build_raincoat(col, vinyl, trim, lining, duck, eye):
             f'雨衣袖边{suffix}',
             trim,
             (
-                (2.24, 0.124, 0.124, 0.008),
-                (2.30, 0.136, 0.136, 0.010),
-                (2.36, 0.128, 0.128, 0.008),
+                (2.16, 0.138, 0.138, 0.014),
+                (2.26, 0.158, 0.158, 0.016),
+                (2.38, 0.142, 0.142, 0.012),
             ),
             col,
-            folds=12,
-            cols=64,
-            scallop=0.010,
-            thickness=0.005,
-            center=(0.86 * sign, -0.13),
+            folds=16,
+            cols=84,
+            scallop=0.016,
+            thickness=0.006,
+            center=(0.90 * sign, -0.13),
             mode='cloth',
         )
-    for index, z in enumerate((3.10, 2.90, 2.70, 2.50)):
-        gem(f'雨衣扣{index}', trim, (0.0, -0.30, z), (0.022, 0.014, 0.022), col, mode='cloth')
-    gem('雨衣鸭脸', vinyl, (0.0, -0.40, 2.16), (0.110, 0.040, 0.096), col, mode='vinyl')
-    gem('雨衣鸭眼', eye, (-0.040, -0.45, 2.22), (0.016, 0.010, 0.018), col, mode='metal')
-    gem('雨衣鸭眼.001', eye, (0.040, -0.45, 2.22), (0.016, 0.010, 0.018), col, mode='metal')
-    gem('雨衣鸭嘴', duck, (0.0, -0.47, 2.12), (0.052, 0.024, 0.022), col, mode='vinyl')
-    hem_trim('雨衣下摆', trim, 0.68, 0.52, 1.38, 16, 0.030, col, count=112)
+        sheet(
+            f'雨衣袋{suffix}',
+            trim,
+            16,
+            18,
+            lambda time, across, sign=sign: (
+                sign * (0.16 + 0.15 * across),
+                raincoat_front_y(2.10 + 0.22 * time) - 0.034,
+                2.10 + 0.22 * time + 0.022 * sin(across * pi),
+            ),
+            col,
+            False,
+            0.006,
+        )
+        paint(bpy.data.objects[f'雨衣袋{suffix}'], mode='cloth', folds=4, origin=(0.24 * sign, -0.52), z0=2.10, z1=2.34)
+        sheet(
+            f'雨衣袋盖{suffix}',
+            vinyl,
+            10,
+            16,
+            lambda time, across, sign=sign: (
+                sign * (0.16 + 0.15 * across),
+                raincoat_front_y(2.28 + 0.08 * time) - 0.040,
+                2.32 - 0.08 * time + 0.012 * sin(across * pi),
+            ),
+            col,
+            False,
+            0.005,
+        )
+        stroke(
+            f'雨衣袋口{suffix}',
+            lining,
+            [
+                (
+                    sign * (0.16 + 0.15 * across),
+                    raincoat_front_y(2.32) - 0.042,
+                    2.32,
+                )
+                for across in [step / 14 for step in range(15)]
+            ],
+            0.005,
+            col,
+        )
+        gem(f'雨衣袋扣{suffix}', duck, (0.235 * sign, raincoat_front_y(2.24) - 0.046, 2.24), (0.016, 0.010, 0.016), col)
+    for index, z in enumerate((3.14, 2.92, 2.70, 2.48, 2.26, 2.04)):
+        gem(f'雨衣扣{index}', trim, (0.0, raincoat_front_y(z) - 0.028, z), (0.034, 0.018, 0.034), col, mode='cloth')
+        gem(f'雨衣扣心{index}', lining, (0.0, raincoat_front_y(z) - 0.040, z), (0.016, 0.010, 0.016), col)
+    duck_y = raincoat_front_y(1.86) - 0.03
+    gem('雨衣鸭身', trim, (0.0, duck_y, 1.78), (0.150, 0.055, 0.120), col, mode='vinyl')
+    gem('雨衣鸭脸', trim, (0.0, duck_y - 0.02, 1.96), (0.132, 0.058, 0.118), col, mode='vinyl')
+    gem('雨衣鸭腮', lining, (-0.078, duck_y - 0.055, 1.93), (0.028, 0.012, 0.022), col)
+    gem('雨衣鸭腮.001', lining, (0.078, duck_y - 0.055, 1.93), (0.028, 0.012, 0.022), col)
+    gem('雨衣鸭眼', eye, (-0.048, duck_y - 0.062, 2.00), (0.022, 0.014, 0.024), col, mode='metal')
+    gem('雨衣鸭眼.001', eye, (0.048, duck_y - 0.062, 2.00), (0.022, 0.014, 0.024), col, mode='metal')
+    gem('雨衣鸭嘴', duck, (0.0, duck_y - 0.078, 1.90), (0.078, 0.036, 0.028), col, mode='vinyl')
+    gem('雨衣鸭翅', trim, (-0.145, duck_y - 0.01, 1.78), (0.070, 0.028, 0.048), col, mode='vinyl')
+    gem('雨衣鸭翅.001', trim, (0.145, duck_y - 0.01, 1.78), (0.070, 0.028, 0.048), col, mode='vinyl')
+    gem('雨衣鸭尾', trim, (0.0, duck_y + 0.01, 1.66), (0.070, 0.030, 0.040), col, mode='vinyl')
+    hem_trim('雨衣下摆', trim, 0.84, 0.64, 1.28, 22, 0.032, col, count=160)
+    hem_trim('雨衣摆滚', lining, 0.82, 0.62, 1.30, 22, 0.028, col, count=160)
+    folded_lathe(
+        '雨衣腰带',
+        trim,
+        (
+            (2.48, 0.48, 0.36, 0.008),
+            (2.60, 0.51, 0.38, 0.008),
+            (2.72, 0.48, 0.36, 0.006),
+        ),
+        col,
+        folds=18,
+        cols=120,
+        thickness=0.007,
+        mode='cloth',
+    )
+    ribbon_bow('雨衣结', trim, lining, col, (0.0, raincoat_front_y(2.58) - 0.04, 2.58), scale=1.55, facing=-1.0)
 
 
 def build_pajama_top(col, cloth, trim, lining):
@@ -1302,202 +1614,477 @@ def build_mint_dress(col, silk, lace, ribbon):
         '试穿胸衣',
         silk,
         (
-            (2.56, 0.26, 0.18, 0.010),
-            (2.74, 0.27, 0.19, 0.012),
-            (2.94, 0.29, 0.20, 0.014),
-            (3.12, 0.30, 0.21, 0.014),
-            (3.24, 0.28, 0.19, 0.010),
-            (3.34, 0.18, 0.14, 0.004),
+            ((996 - 324) * 0.005, 0.140, 0.135, 0.000),
+            ((996 - 337) * 0.005, 0.355, 0.210, 0.000),
+            ((996 - 355) * 0.005, 0.405, 0.270, 0.008),
+            ((996 - 390) * 0.005, 0.370, 0.280, 0.012),
+            ((996 - 411) * 0.005, 0.345, 0.260, 0.015),
+            ((996 - 423) * 0.005, 0.330, 0.245, 0.005),
+            ((996 - 459) * 0.005, 0.355, 0.270, 0.005),
         ),
         col,
         folds=16,
-        cols=112,
+        cols=144,
         thickness=0.009,
         mode='cloth',
     )
-    folded_lathe(
-        '试穿衬裙',
-        lace,
-        (
-            (2.62, 0.26, 0.19, 0.010),
-            (2.28, 0.36, 0.27, 0.014),
-            (1.92, 0.46, 0.35, 0.016),
-            (1.56, 0.52, 0.40, 0.016),
-            (1.40, 0.54, 0.41, 0.014),
-        ),
-        col,
-        folds=22,
-        cols=128,
-        scallop=0.028,
-        thickness=0.008,
-        mode='cloth',
-    )
-    folded_lathe(
-        '试穿裙摆',
-        silk,
-        (
-            (2.68, 0.28, 0.21, 0.012),
-            (2.36, 0.40, 0.30, 0.016),
-            (2.02, 0.50, 0.38, 0.018),
-            (1.70, 0.58, 0.44, 0.018),
-            (1.50, 0.60, 0.46, 0.016),
-        ),
-        col,
-        folds=20,
-        cols=128,
-        scallop=0.032,
-        thickness=0.010,
-        mode='cloth',
-    )
+    for tier, fabric in ((0, lace), (1, silk)):
+        folds = 24 if tier == 0 else 28
+
+        def petticoat(time, around, tier=tier, folds=folds):
+            angle = tau * (around + 0.5 * tier / folds)
+            phase = tau * folds * around
+            pleat = cos(phase + 0.5 * sin(time * 6)) + 0.21 * cos(2 * phase)
+            radius = 67 + (153 - 13 * tier) * time ** 0.78 + time ** 3 * (9 * pleat + 3 * sin(5 * angle))
+            scallop = 5 * cos(phase) + 2 * cos(3 * phase) + 3 * sin(5 * angle + 0.8 * tier)
+            down = 452 + (242 + 44 * tier) * time + time ** 5 * scallop
+            return sakura_xyz(radius * sin(angle), radius * cos(angle) * 0.89, down)
+
+        sheet(f'试穿衬裙{tier}', fabric, 38, folds * 16, petticoat, col, True, 0.007)
+        paint(bpy.data.objects[f'试穿衬裙{tier}'], mode='cloth', folds=folds, origin=(0.0, 0.0), z0=1.20, z1=2.72)
+        for line, trim_mat in ((0.954, lace), (1.0, lace)):
+            stroke(
+                f'试穿绣边{tier}{int(line * 1000)}',
+                trim_mat,
+                [petticoat(line, index / 320) for index in range(320)],
+                0.007,
+                col,
+                cyclic=True,
+            )
+        for index in range(folds):
+            around = index / folds
+            point = petticoat(0.91, around)
+            flower(
+                f'试穿衬花{tier}{index}',
+                lace,
+                point,
+                0.060 if tier == 0 else 0.038,
+                col,
+                angle=(around + 0.5 * tier / folds) * tau,
+                tilt=0.40,
+                core=ribbon,
+            )
+            if tier:
+                for offset in range(5):
+                    gem(
+                        f'试穿蕾丝珠{index}{offset}',
+                        lace,
+                        petticoat(0.974, around + offset / (5 * folds)),
+                        (0.008, 0.008, 0.008),
+                        col,
+                    )
+            for sign in (-1, 1):
+                stroke(
+                    f'试穿衬叶{tier}{index}{sign}',
+                    lace,
+                    [petticoat(0.91 - 0.028 * time, around + sign * 0.012 * time) for time in [step / 12 for step in range(13)]],
+                    0.004,
+                    col,
+                )
+    for index in range(10):
+        middle = (index + 0.5) * tau / 10
+        length = 202 + 12 * cos(2 * middle) + 7 * sin(3 * middle + 0.4)
+
+        def panel_angle(time, offset, middle=middle):
+            return middle + offset * (0.316 + 0.035 * time ** 4) + time * 0.035
+
+        def panel(time, fraction, length=length, panel_angle=panel_angle):
+            offset = 2.0 * fraction - 1.0
+            angle = panel_angle(time, offset)
+            fold = 5 * cos(offset * pi) + 3 * cos(offset * 2 * pi + 0.6 * sin(middle))
+            radius = 68 + 157 * time ** 0.78 + (5 + fold) * sin(time * pi) + time ** 4 * (
+                5 * cos(offset * pi / 2) + 4 * offset - 15 * offset ** 4
+            )
+            down = 450 + time * length - time ** 4 * (21 * offset ** 2 + 20 * offset ** 6 + 6 * offset)
+            return sakura_xyz(radius * sin(angle), 0.89 * radius * cos(angle), down)
+
+        sheet(f'试穿裙片{index}', silk, 42, 42, panel, col, False, 0.011)
+        paint(bpy.data.objects[f'试穿裙片{index}'], mode='cloth', folds=8, origin=(0.0, 0.0), z0=1.42, z1=2.73)
+
+        def embroidery(time, fraction, lift=0.012, panel=panel, panel_angle=panel_angle):
+            point = Vector(panel(time, fraction))
+            angle = panel_angle(time, 2.0 * fraction - 1.0)
+            return tuple(point + Vector((sin(angle), -cos(angle), -0.0024)) * lift)
+
+        sheet(
+            f'试穿裙缘{index}',
+            lace,
+            3,
+            64,
+            lambda time, across, embroidery=embroidery: embroidery(0.975 + 0.025 * time, across),
+            col,
+            False,
+            0.003,
+        )
+        paint(bpy.data.objects[f'试穿裙缘{index}'], mode='cloth', folds=6, origin=(0.0, 0.0), z0=1.42, z1=1.62)
+        for edge in (0.008, 0.992):
+            stroke(
+                f'试穿嵌线{index}{int(edge * 1000)}',
+                lace,
+                [embroidery(time, edge) for time in [0.05 + 0.95 * step / 59 for step in range(60)]],
+                0.0055,
+                col,
+            )
+        flower(f'试穿裙花{index}', lace, embroidery(0.82, 0.5, 0.016), 0.118, col, angle=middle, tilt=0.61, core=ribbon)
+        flower(f'试穿裙花小{index}', lace, embroidery(0.59, 0.43, 0.016), 0.046, col, angle=middle, tilt=0.55, core=ribbon)
+        for sign in (-1, 1):
+            def vine(time, sign=sign, embroidery=embroidery):
+                return embroidery(0.845 + 0.015 * sin(5 * time) - 0.12 * time ** 3, 0.5 + sign * (0.06 + 0.31 * time), 0.016)
+
+            stroke(f'试穿藤{index}{sign}', lace, [vine(step / 35) for step in range(36)], 0.0042, col)
+            for step, time in enumerate((0.32, 0.56, 0.78)):
+                origin = Vector(vine(time))
+                for direction in (-1, 1):
+                    delta = Vector((sign * 0.045 * cos(middle), sign * 0.045 * sin(middle), direction * 0.050))
+                    leaf(
+                        f'试穿绣叶{index}{sign}{step}{direction}',
+                        lace,
+                        tuple(origin),
+                        tuple(delta),
+                        0.042,
+                        col,
+                    )
+            flower(f'试穿藤花{index}{sign}', lace, vine(1.0), 0.042, col, angle=middle, tilt=0.60, core=ribbon)
     folded_lathe(
         '试穿腰带',
         ribbon,
         (
-            (2.64, 0.278, 0.204, 0.006),
-            (2.72, 0.286, 0.210, 0.006),
-            (2.78, 0.280, 0.206, 0.005),
-        ),
-        col,
-        folds=14,
-        cols=96,
-        thickness=0.005,
-        mode='cloth',
-    )
-    folded_lathe(
-        '试穿翻领',
-        lace,
-        (
-            (3.26, 0.16, 0.13, 0.008),
-            (3.32, 0.20, 0.16, 0.012),
-            (3.38, 0.18, 0.14, 0.010),
+            ((996 - 415) * 0.005, 0.335, 0.265, 0.006),
+            ((996 - 431) * 0.005, 0.365, 0.285, 0.007),
+            ((996 - 444) * 0.005, 0.365, 0.290, 0.007),
+            ((996 - 459) * 0.005, 0.380, 0.300, 0.006),
         ),
         col,
         folds=16,
-        cols=96,
-        scallop=0.014,
-        thickness=0.005,
+        cols=112,
+        thickness=0.006,
         mode='cloth',
     )
+    for sign in (-1, 1):
+        for facing, face_name in ((1, '前'), (-1, '后')):
+            def collar(time, across, sign=sign, facing=facing):
+                outer = spline(
+                    np.array([(0, 52, 334), (14, 60, 351), (34, 56, 358), (51, 47, 348), (63, 31, 332), (66, 0, 326)], float),
+                    across,
+                )
+                inner = Vector((21 * sin(across * pi / 2), 23 * cos(across * pi / 2), 317 - 5 * across))
+                position = inner.lerp(Vector(outer), time)
+                return sakura_xyz(
+                    sign * position.x,
+                    facing * (position.y + sin(time * pi) * 10 * cos(across * pi / 2)),
+                    position.z - 6 * sin(time * pi),
+                )
+
+            sheet(f'试穿翻领{face_name}{sign}', lace, 20, 48, collar, col, False, 0.006)
+            paint(bpy.data.objects[f'试穿翻领{face_name}{sign}'], mode='cloth', folds=8, origin=(0.0, 0.0), z0=3.20, z1=3.40)
+            stroke(
+                f'试穿领缘{face_name}{sign}',
+                lace,
+                [collar(0.94, index / 64) for index in range(65)],
+                0.004,
+                col,
+            )
+            flower(
+                f'试穿领花{face_name}{sign}',
+                lace,
+                sakura_xyz(sign * 30, facing * 59, 343),
+                0.052,
+                col,
+                0 if facing == 1 else pi,
+                0.33,
+                core=ribbon,
+            )
+            for bead in range(18):
+                gem(f'试穿领珠{face_name}{sign}{bead}', lace, collar(1.0, bead / 17), (0.012, 0.012, 0.012), col)
+        stroke(
+            f'试穿胸省{sign}',
+            lace,
+            [sakura_xyz(sign * 31, 48 + 4 * sin(time * pi), 352 + 66 * time) for time in [step / 24 for step in range(25)]],
+            0.006,
+            col,
+        )
+    for height in (359, 378, 397):
+        gem(f'试穿金扣{height}', ribbon, sakura_xyz(0, 58, height), (0.020, 0.014, 0.020), col, mode='metal')
+        gem(f'试穿珠扣{height}', lace, sakura_xyz(0, 60, height), (0.014, 0.010, 0.014), col)
     for sign, suffix in ((-1, ''), (1, '.001')):
         folded_lathe(
             f'试穿袖{suffix}',
             silk,
             (
-                (3.18, 0.04, 0.04, 0.004),
-                (3.10, 0.12, 0.13, 0.010),
-                (3.00, 0.15, 0.16, 0.014),
-                (2.92, 0.13, 0.14, 0.010),
-                (2.86, 0.11, 0.12, 0.006),
+                ((996 - 331) * 0.005, 0.012, 0.012, 0.000),
+                ((996 - 342) * 0.005, 0.105, 0.135, 0.006),
+                ((996 - 371) * 0.005, 0.170, 0.200, 0.014),
+                ((996 - 388) * 0.005, 0.165, 0.180, 0.016),
+                ((996 - 403) * 0.005, 0.115, 0.130, 0.010),
+                ((996 - 408) * 0.005, 0.105, 0.110, 0.004),
             ),
             col,
-            folds=10,
-            cols=80,
+            folds=12,
+            cols=112,
             thickness=0.007,
-            center=(0.42 * sign, -0.03),
+            center=(0.43 * sign, -0.02),
             mode='cloth',
         )
         folded_lathe(
             f'试穿袖口{suffix}',
             lace,
             (
-                (2.82, 0.118, 0.118, 0.010),
-                (2.88, 0.136, 0.136, 0.012),
-                (2.94, 0.128, 0.128, 0.010),
+                ((996 - 404) * 0.005, 0.105, 0.115, 0.006),
+                ((996 - 410) * 0.005, 0.110, 0.120, 0.008),
+                ((996 - 423) * 0.005, 0.145, 0.150, 0.016),
+                ((996 - 425) * 0.005, 0.140, 0.145, 0.016),
             ),
             col,
-            folds=12,
-            cols=72,
-            scallop=0.012,
+            folds=14,
+            cols=96,
+            scallop=0.014,
             thickness=0.005,
-            center=(0.46 * sign, -0.04),
+            center=(0.45 * sign, -0.02),
             mode='cloth',
         )
-    hem_trim('试穿蕾丝', lace, 0.60, 0.46, 1.50, 20, 0.028, col, count=128)
-    hem_trim('试穿衬裙边', lace, 0.54, 0.41, 1.40, 22, 0.024, col, count=128)
-    ribbon_bow('试穿结', ribbon, lace, col, (0.0, -0.26, 2.70), scale=1.28, facing=-1.0)
+    ribbon_bow('试穿结', ribbon, lace, col, sakura_xyz(0, 71, 438), scale=2.05, facing=-1.0)
+    ribbon_bow('试穿后结', ribbon, lace, col, sakura_xyz(0, -71, 438), scale=1.85, facing=1.0)
+    gem('试穿腰星', ribbon, sakura_xyz(0, 88, 438), (0.042, 0.018, 0.042), col, mode='metal')
 
 
-def build_bob(col, hair, fine):
-    cap = folded_lathe(
-        '试穿短发',
-        hair,
-        (
-            (3.62, 0.44, 0.40, 0.012),
-            (3.86, 0.50, 0.46, 0.014),
-            (4.10, 0.52, 0.48, 0.014),
-            (4.32, 0.50, 0.47, 0.012),
-            (4.52, 0.40, 0.38, 0.008),
-            (4.68, 0.18, 0.16, 0.004),
-            (4.76, 0.04, 0.04, 0.0),
-        ),
-        col,
-        folds=16,
-        cols=112,
-        thickness=0.010,
-        center=(0.0, 0.02),
-        mode='hair',
-    )
-    open_front(cap, y_cut=-0.34, z_max=4.08)
-    folded_lathe(
-        '试穿发帘',
-        hair,
-        (
-            (4.10, 0.32, 0.10, 0.006),
-            (4.24, 0.36, 0.12, 0.007),
-            (4.38, 0.34, 0.11, 0.006),
-            (4.48, 0.26, 0.08, 0.004),
-        ),
-        col,
-        folds=10,
-        cols=64,
-        thickness=0.006,
-        center=(0.0, -0.42),
-        mode='hair',
-    )
-    bang_roots = (-0.26, -0.16, -0.06, 0.06, 0.16, 0.26)
-    for index, root_x in enumerate(bang_roots):
+def build_bob(col, hair, fine, light):
+    def cap_sample(time, around):
+        angle = tau * around
+        front = 0.5 * (1.0 + cos(angle))
+        max_polar = 2.22 - 1.22 * front ** 1.06
+        polar = max_polar * time
+        volume = 1.0 + 0.014 * sin(18 * angle + polar * 5) * sin(polar)
+        nape = 0.03 * (2.718281828 ** (-((angle - pi) / 0.62) ** 2 - ((polar - 2.05) / 0.34) ** 2))
+        return (
+            0.56 * sin(polar) * sin(angle) * volume,
+            -0.54 * sin(polar) * cos(angle) * volume + 0.01,
+            4.78 - 1.14 * (1.0 - cos(polar)) - nape,
+        )
+
+    cap = sheet('试穿短发', hair, 52, 144, cap_sample, col, True, 0.008)
+    paint(cap, mode='hair', folds=18, origin=(0.0, 0.01), z0=3.48, z1=4.78)
+
+    bangs = []
+    for index in range(15):
+        t = index / 14
+        x = -0.34 + 0.68 * t
+        sweep = 0.04 * sin((t - 0.5) * pi)
+        bangs.append((
+            (x * 0.18, -0.42, 4.58, 0.030),
+            (x * 0.55 + sweep, -0.56, 4.44, 0.062),
+            (x * 0.92 + sweep, -0.58, 4.28, 0.054),
+            (x * 1.02, -0.52, 4.14, 0.018),
+        ))
+    for index, points in enumerate(bangs):
         lock(
             '试穿刘海' if index == 0 else f'试穿刘海.{index:03d}',
-            hair,
+            hair if index % 2 == 0 else light,
+            points,
+            col,
+            ratio=0.44,
+            strand=fine,
+        )
+    for layer, z_shift in enumerate((0.00, 0.05)):
+        for index in range(11):
+            t = index / 10
+            x = -0.30 + 0.60 * t
+            lock(
+                f'试穿刘海层{layer}{index}',
+                light if (index + layer) % 2 else hair,
+                (
+                    (x * 0.16, -0.40, 4.60 - z_shift, 0.024),
+                    (x * 0.62, -0.54, 4.46 - z_shift, 0.048),
+                    (x * 0.96, -0.56, 4.30 - z_shift, 0.040),
+                    (x * 1.04, -0.50, 4.18 - z_shift, 0.014),
+                ),
+                col,
+                ratio=0.42,
+                strand=fine,
+            )
+
+    for sign, suffix in ((-1, ''), (1, '.001')):
+        for lock_i in range(12):
+            yaw = lock_i / 11
+            lock(
+                f'试穿侧发{suffix}' if lock_i == 0 else f'试穿侧发{suffix}.{lock_i:03d}',
+                hair if lock_i % 2 == 0 else light,
+                (
+                    (0.18 * sign + 0.10 * yaw * sign, -0.10 + 0.08 * yaw, 4.56, 0.038),
+                    (0.40 * sign + 0.06 * yaw * sign, -0.22 + 0.10 * yaw, 4.30, 0.058),
+                    (0.52 * sign, -0.16 + 0.08 * yaw, 4.00, 0.052),
+                    (0.46 * sign, -0.08 + 0.04 * yaw, 3.74, 0.034),
+                    (0.34 * sign, -0.02, 3.56, 0.014),
+                ),
+                col,
+                ratio=0.46,
+                strand=fine,
+            )
+        for lock_i in range(11):
+            yaw = lock_i / 10
+            lock(
+                f'试穿后发{suffix}' if lock_i == 0 else f'试穿后发{suffix}.{lock_i:03d}',
+                hair if lock_i < 6 else light,
+                (
+                    (0.04 * sign + 0.10 * yaw * sign, 0.14, 4.50, 0.040),
+                    (0.12 * sign + 0.22 * yaw * sign, 0.36, 4.18, 0.058),
+                    (0.14 * sign + 0.24 * yaw * sign, 0.42, 3.84, 0.050),
+                    (0.10 * sign + 0.16 * yaw * sign, 0.34, 3.58, 0.028),
+                    (0.06 * sign + 0.10 * yaw * sign, 0.26, 3.46, 0.012),
+                ),
+                col,
+                ratio=0.50,
+                strand=fine,
+            )
+        for lock_i, drop in enumerate((0.00, 0.06, 0.12, 0.18)):
+            lock(
+                f'试穿内层{suffix}{lock_i}',
+                hair,
+                (
+                    (0.16 * sign, 0.02, 4.48 - drop, 0.034),
+                    (0.34 * sign, 0.10, 4.18 - drop, 0.050),
+                    (0.40 * sign, 0.08, 3.86 - drop, 0.042),
+                    (0.32 * sign, 0.04, 3.62 - drop, 0.016),
+                ),
+                col,
+                ratio=0.48,
+                strand=fine,
+            )
+        lock(
+            f'试穿鬓发{suffix}',
+            light,
             (
-                (root_x * 0.55, -0.34, 4.52, 0.046),
-                (root_x * 0.85, -0.50, 4.38, 0.052),
-                (root_x * 1.02, -0.54, 4.24, 0.044),
-                (root_x * 0.92, -0.50, 4.12, 0.022),
+                (0.14 * sign, -0.30, 4.54, 0.030),
+                (0.30 * sign, -0.42, 4.34, 0.048),
+                (0.38 * sign, -0.36, 4.12, 0.036),
+                (0.32 * sign, -0.26, 3.94, 0.014),
             ),
             col,
-            ratio=0.62,
+            ratio=0.44,
+            strand=fine,
+        )
+        lock(
+            f'试穿太阳穴{suffix}',
+            hair,
+            (
+                (0.20 * sign, -0.20, 4.60, 0.036),
+                (0.42 * sign, -0.32, 4.38, 0.054),
+                (0.50 * sign, -0.26, 4.10, 0.044),
+                (0.42 * sign, -0.14, 3.82, 0.016),
+            ),
+            col,
+            ratio=0.46,
+            strand=fine,
+        )
+        lock(
+            f'试穿额角{suffix}',
+            hair,
+            (
+                (0.16 * sign, -0.36, 4.56, 0.034),
+                (0.34 * sign, -0.44, 4.38, 0.050),
+                (0.42 * sign, -0.38, 4.18, 0.038),
+                (0.36 * sign, -0.28, 4.00, 0.014),
+            ),
+            col,
+            ratio=0.44,
+            strand=fine,
+        )
+        lock(
+            f'试穿耳发{suffix}',
+            light,
+            (
+                (0.28 * sign, -0.08, 4.42, 0.028),
+                (0.46 * sign, -0.10, 4.18, 0.042),
+                (0.48 * sign, -0.06, 3.92, 0.034),
+                (0.38 * sign, -0.02, 3.70, 0.012),
+            ),
+            col,
+            ratio=0.44,
+            strand=fine,
+        )
+        lock(
+            f'试穿冠侧{suffix}',
+            hair,
+            (
+                (0.16 * sign, 0.00, 4.74, 0.034),
+                (0.36 * sign, 0.06, 4.56, 0.050),
+                (0.46 * sign, 0.04, 4.32, 0.042),
+                (0.42 * sign, 0.00, 4.10, 0.016),
+            ),
+            col,
+            ratio=0.46,
+            strand=fine,
+        )
+        lock(
+            f'试穿冠侧亮{suffix}',
+            light,
+            (
+                (0.22 * sign, 0.08, 4.70, 0.028),
+                (0.40 * sign, 0.12, 4.50, 0.042),
+                (0.48 * sign, 0.08, 4.26, 0.034),
+                (0.40 * sign, 0.04, 4.06, 0.012),
+            ),
+            col,
+            ratio=0.44,
+            strand=fine,
+        )
+    lock(
+        '试穿顶发',
+        light,
+        (
+            (0.00, -0.04, 4.78, 0.030),
+            (0.02, -0.18, 4.66, 0.048),
+            (0.00, -0.30, 4.54, 0.036),
+            (-0.02, -0.28, 4.42, 0.014),
+        ),
+        col,
+        ratio=0.46,
+        strand=fine,
+    )
+    for index, yaw in enumerate((-0.72, -0.56, -0.40, -0.24, -0.08, 0.08, 0.24, 0.40, 0.56, 0.72)):
+        lock(
+            f'试穿冠发{index}',
+            hair if index % 2 == 0 else light,
+            (
+                (yaw * 0.14, 0.02, 4.80, 0.030),
+                (yaw * 0.38, -0.04, 4.66, 0.046),
+                (yaw * 0.62, -0.10, 4.46, 0.040),
+                (yaw * 0.74, -0.12, 4.22, 0.016),
+            ),
+            col,
+            ratio=0.44,
+            strand=fine,
+        )
+    for index, yaw in enumerate((-0.62, -0.42, -0.22, 0.00, 0.22, 0.42, 0.62)):
+        lock(
+            f'试穿顶盖{index}',
+            hair if index % 2 == 0 else light,
+            (
+                (yaw * 0.18, 0.12, 4.78, 0.030),
+                (yaw * 0.36, 0.28, 4.58, 0.046),
+                (yaw * 0.44, 0.34, 4.34, 0.038),
+                (yaw * 0.36, 0.28, 4.10, 0.014),
+            ),
+            col,
+            ratio=0.46,
             strand=fine,
         )
     for sign, suffix in ((-1, ''), (1, '.001')):
-        for lock_i, drop in enumerate((0.0, 0.06, 0.12, 0.18)):
+        for lock_i, yaw in enumerate((0.18, 0.34, 0.50, 0.66)):
             lock(
-                f'试穿侧发{suffix}' if lock_i == 0 else f'试穿侧发{suffix}.{lock_i:03d}',
-                hair,
+                f'试穿顶侧{suffix}{lock_i}',
+                hair if lock_i % 2 == 0 else light,
                 (
-                    (0.30 * sign, -0.10 - drop * 0.15, 4.36, 0.050),
-                    (0.42 * sign, -0.20 - drop * 0.12, 4.08, 0.056),
-                    (0.40 * sign, -0.16, 3.72 - drop * 0.18, 0.048),
-                    (0.32 * sign, -0.08, 3.46 - drop * 0.12, 0.024),
+                    (0.10 * sign + 0.08 * yaw * sign, 0.06, 4.76, 0.028),
+                    (0.28 * sign + 0.10 * yaw * sign, 0.04, 4.58, 0.044),
+                    (0.42 * sign + 0.08 * yaw * sign, -0.02, 4.36, 0.038),
+                    (0.46 * sign, -0.04, 4.14, 0.014),
                 ),
                 col,
-                ratio=0.58,
+                ratio=0.44,
                 strand=fine,
             )
-        for lock_i, yaw in enumerate((0.18, 0.34, 0.50)):
-            lock(
-                f'试穿后发{suffix}' if lock_i == 0 else f'试穿后发{suffix}.{lock_i:03d}',
-                hair if lock_i < 2 else fine,
-                (
-                    (0.10 * sign + yaw * 0.12 * sign, 0.22, 4.28, 0.052),
-                    (0.16 * sign + yaw * 0.18 * sign, 0.38, 3.96, 0.058),
-                    (0.14 * sign + yaw * 0.14 * sign, 0.36, 3.62, 0.046),
-                    (0.10 * sign + yaw * 0.08 * sign, 0.28, 3.42, 0.022),
-                ),
-                col,
-                ratio=0.60,
-                strand=fine,
-            )
+    gem('试穿发夹', light, (0.30, -0.30, 4.32), (0.018, 0.010, 0.028), col)
+    gem('试穿发夹珠', light, (0.32, -0.32, 4.28), (0.010, 0.008, 0.010), col)
 
 
 def build_plain_shoes(col, leather, sole, bow, lining):
@@ -1675,6 +2262,7 @@ build_bob(
     slots['HairAlt'],
     hair_mat,
     material('心愿 · 短发丝', '7a4338', 0.44, tint=True),
+    material('心愿 · 短发亮', '8a5344', 0.42, sheen=0.10, tint=True),
 )
 build_plain_shoes(
     slots['ShoesAlt'],
