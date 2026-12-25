@@ -67,6 +67,10 @@ npm run build
 >
 > 生产构建只打包主游戏，Workbox 未预缓存 GLB。构建和逻辑测试通过不代表独立预览、iPad 真机或断网重启已通过验收。
 
+## GitHub Pages
+
+仓库 Settings → Pages → Source 选 **GitHub Actions**。之后可以在 Actions 里手动运行 **Deploy GitHub Pages**，或把 `main` 推上去自动构建。发布地址是 `https://fe-weng.github.io/change-chothes/`。工作流会用 `/change-chothes/` 作为资源前缀；本地 `npm run dev` 和默认 `npm run build` 仍走 `/`。
+
 ---
 
 ## 目录速览
