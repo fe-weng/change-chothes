@@ -1,7 +1,7 @@
 {
   "source": "assets/blender/wardrobe/sakura-c.blend",
   "target": "assets/preview/wardrobe/sakura-dress.glb",
-  "bytes": 91724216,
+  "bytes": 70885316,
   "meshes": [
     "火箭筒",
     "珠坠",
@@ -62,7 +62,7 @@
     "SakuraRig",
     "ShoesMount"
   ],
-  "triangles": 6431963,
+  "triangles": 4968355,
   "materials": 61,
   "ymin": 0,
   "skins": 1,
@@ -106,8 +106,8 @@
       "maxInfluences": 3
     },
     "DressAlt": {
-      "vertices": 852656,
-      "maxInfluences": 3
+      "vertices": 101562,
+      "maxInfluences": 2
     },
     "DressRaincoat": {
       "vertices": 230501,

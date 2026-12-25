@@ -248,6 +248,8 @@ def sakura_dress_weights(bones):
         weights = {'hips': 1.0 - height, 'torso': height}
         if name.startswith('雨衣帽'):
             return {'head': 1.0}
+        if name.startswith('试穿腋') or name.startswith('试穿肩'):
+            return weights
         if not is_sakura_sleeve(name):
             return weights
         side = 'left' if point.x < 0 else 'right'
@@ -268,9 +270,14 @@ def sakura_dress_weights(bones):
         if lower > 0.0:
             sleeve = {bone_name: weight * (1.0 - lower * 0.65) for bone_name, weight in sleeve.items()}
             sleeve[elbow] = sleeve.get(elbow, 0.0) + lower * 0.65
-        inner = 1.0 - smoothstep(0.70, 0.98, abs(point.x))
-        top = smoothstep(3.16, 3.30, point.z)
-        hold = inner * top
+        if name.startswith('试穿袖') and not name.startswith('试穿袖口'):
+            inner = 1.0 - smoothstep(0.24, 0.38, abs(point.x))
+            top = smoothstep(3.18, 3.38, point.z)
+            hold = inner * top * 0.22
+        else:
+            inner = 1.0 - smoothstep(0.70, 0.98, abs(point.x))
+            top = smoothstep(3.16, 3.30, point.z)
+            hold = inner * top
         mixed = {bone_name: weight * (1.0 - hold) for bone_name, weight in sleeve.items()}
         mixed['torso'] = mixed.get('torso', 0.0) + hold
         return mixed

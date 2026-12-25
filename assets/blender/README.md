@@ -1,8 +1,8 @@
 # 樱花公主 C · Blender 静态样板
 
-**当前任务**：第 3 步第二批已把心愿衣服补进樱花换装。薄荷裙、雨衣和波波头已按樱花裙花瓣衬裙、雨帽和短发发束重做。工作副本是 [wardrobe/sakura-c.blend](wardrobe/sakura-c.blend)，不要运行 `sakura.py` 重建 P1.13。后续按[项目交接](../../docs/HANDOFF.md)分批补衣服。**核对网页**：`/?autostart=1` 看主游戏；`/sakura-dress.html` 仍可验证换装和动作；`/sakura.html` 仍默认使用 P1.13 同版 GLB 与本目录原片。
+**当前任务**：第 3 步第二批已把心愿衣服补进樱花换装。雨衣和波波头已重做。薄荷裙已改成短袖娃娃领 A 字裙，准备脚本是 `scripts/blender/prepare_wardrobe_mint_aline.py`，只重建 `DressAlt`。工作副本是 [wardrobe/sakura-c.blend](wardrobe/sakura-c.blend)，不要运行 `sakura.py` 重建 P1.13。不要重跑会重建第二批集合的 `prepare_wardrobe_batch2.py`，它会把薄荷裙恢复成旧的花瓣裙。后续按[项目交接](../../docs/HANDOFF.md)分批补衣服。**核对网页**：`/?autostart=1` 看主游戏；`/sakura-dress.html` 仍可验证换装和动作；`/sakura.html` 仍默认使用 P1.13 同版 GLB 与本目录原片。
 
-用 Blender 5.3.1 打开对应工程，默认相机为正面。切到渲染视图或按 F12 查看材质与灯光。面部彩绘已打包，眼睛和嘴是贴图，不是独立表情控制器。身体、头发、花冠、服装和鞋袜分集合编辑。现有网页 GLB 是静态预览，尚未绑定骨骼或完成游戏拓扑优化。
+用 Blender 5.3.1 打开对应工程，默认相机为正面。切到渲染视图或按 F12 查看材质与灯光。面部彩绘已打包，眼睛和嘴是贴图，不是独立表情控制器。身体、头发、花冠、服装和鞋袜分集合编辑。`/sakura.html` 用的 P1.13 和旧版 GLB 仍是静态预览。主游戏换装 GLB `assets/preview/wardrobe/sakura-dress.glb` 已绑定 `SakuraRig`。
 
 三视图使用相同正交尺度和固定棚灯，分辨率为 1200 × 1800。切换到 `face` 相机时将输出设为 1500 × 1500。源工程采用 Blender Z 向上、面朝 −Y。导出时校正鞋底，当前 GLB 的最低点为 `y=0`。
 
@@ -75,10 +75,10 @@ npm run dev
 
 输出 `assets/preview/wardrobe/sakura-dress.glb`。导出时身体和衣服共用 `SakuraRig`，灯笼袖和袖口跟手臂，花束在预览里挂到 `handR`。开发服务器打开 `/sakura-dress.html`。不要覆盖 P1.13 或旧版 GLB。
 
-第 3 步第二批衣服用下面命令写入工作副本后再导出：
+第 3 步第二批衣服用下面命令写入工作副本后再导出。`prepare_wardrobe_batch2.py` 会清空并重建 `DressAlt`、`HairAlt`、`ShoesAlt` 和第二批心愿集合。第三批补衣不要拿它当增量入口。薄荷裙现在用单独脚本只重建 `DressAlt`：
 
 ```sh
-"$BLENDER" -b assets/blender/wardrobe/sakura-c.blend --python-exit-code 1 -P scripts/blender/prepare_wardrobe_batch2.py
+"$BLENDER" -b assets/blender/wardrobe/sakura-c.blend --python-exit-code 1 -P scripts/blender/prepare_wardrobe_mint_aline.py
 "$BLENDER" -b assets/blender/wardrobe/sakura-c.blend --python-exit-code 1 -P scripts/blender/export_wardrobe.py
 ```
 
